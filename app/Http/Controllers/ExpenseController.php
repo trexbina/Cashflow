@@ -185,10 +185,8 @@ class ExpenseController extends Controller
         abort_unless($request->user()?->isOwner(), 403);
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'between:0,9999999999.99'],
-            'markup' => ['nullable', 'numeric', 'between:0,99999.99'],
         ]);
         $monthly = round((float) $data['amount'], 2);
-        $markup = round((float) ($data['markup'] ?? 0), 2);
 
         ShopSetting::current()->update([
             'profit_goal_period' => 'monthly',
@@ -196,7 +194,7 @@ class ExpenseController extends Controller
             'daily_profit_goal' => round($monthly / 30, 2),
             'monthly_profit_goal' => $monthly,
             'yearly_profit_goal' => round($monthly * 12, 2),
-            'expense_markup_percent' => $markup,
+            'expense_markup_percent' => 0,
         ]);
 
         return back()->with('success', 'Monthly profit goal saved.');

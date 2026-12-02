@@ -20,13 +20,6 @@ class AnalyticsService
     {
         $fixed = $settings->profit_goal_amount * $this->goalUnits($settings->profit_goal_period ?? 'monthly', $start, $end);
 
-        $markup = (float) ($settings->expense_markup_percent ?? 0);
-        if ($markup > 0 && $expenses > 0) {
-            $expenseFloor = $expenses + round($expenses * $markup / 100, 2);
-
-            return round(max($fixed, $expenseFloor), 2);
-        }
-
         return round($fixed, 2);
     }
 

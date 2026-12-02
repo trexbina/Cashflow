@@ -399,33 +399,27 @@ export default function ExpensesIndex({
                 </div>
             </div>
 
-            <dialog ref={goalDialog} aria-labelledby="goal-heading" className="m-auto w-[min(94vw,28rem)] rounded-xl border border-border bg-card p-6 text-foreground shadow-xl backdrop:bg-black/40">
+            <dialog ref={goalDialog} aria-labelledby="goal-heading" className="m-auto w-[min(95vw,36rem)] rounded-2xl border border-border bg-card p-7 text-foreground shadow-2xl backdrop:bg-black/45 sm:p-8">
                 {(() => {
                     const fixedMonthly = Math.max(0, Number(goalForm.data.amount) || 0);
-                    const markupPct = Math.max(0, Number(goalForm.data.markup) || 0);
-                    const markupMonthly = markupPct > 0 && currentMonthExpenses > 0
-                        ? currentMonthExpenses * (1 + markupPct / 100)
-                        : 0;
-                    const usingMarkup = markupMonthly > fixedMonthly;
-                    const effectiveMonthly = usingMarkup ? markupMonthly : fixedMonthly;
 
                     return (
-                        <form className="grid gap-4" onSubmit={(e) => {
+                        <form className="grid gap-5" onSubmit={(e) => {
                             e.preventDefault();
                             goalForm.post('/expenses/goal', { preserveScroll: true, onSuccess: () => goalDialog.current?.close() });
                         }}>
                             <div>
-                                <h3 id="goal-heading" className="dc-h text-xl">Monthly profit goal</h3>
-                                <p className="mt-0.5 text-xs text-muted-foreground">Set one monthly target; daily and yearly goals stay connected across all dates.</p>
+                                <h3 id="goal-heading" className="dc-h text-2xl">Monthly profit goal</h3>
+                                <p className="mt-1 text-sm text-muted-foreground">Set one monthly target. Daily and yearly goals automatically stay connected across all dates.</p>
                             </div>
 
                             {/* Current Month Expenses Reference */}
-                            <div className="rounded-lg border border-dc-band-line/70 bg-dc-band/35 px-3.5 py-2.5 text-xs">
-                                <div className="flex items-center justify-between gap-2">
-                                    <span className="font-medium text-muted-foreground">Current expenses ({currentMonthLabel})</span>
-                                    <strong className="dc-num text-sm font-bold text-foreground">{fmtMoney(currentMonthExpenses, sym)}</strong>
+                            <div className="rounded-xl border border-dc-band-line/70 bg-dc-band/35 px-4 py-3.5">
+                                <div className="flex items-center justify-between gap-3">
+                                    <span className="text-sm font-medium text-muted-foreground">Current expenses ({currentMonthLabel})</span>
+                                    <strong className="dc-num text-lg font-bold text-foreground">{fmtMoney(currentMonthExpenses, sym)}</strong>
                                 </div>
-                                <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+                                <div className="mt-1.5 flex items-center justify-between text-xs text-muted-foreground">
                                     <span>Avg. daily expense: {fmtMoney(currentMonthExpenses / 30, sym)}</span>
                                     {currentMonthExpenses > 0 && (
                                         <button
@@ -439,45 +433,43 @@ export default function ExpensesIndex({
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <label className="grid gap-1 text-xs font-medium">Monthly profit target ({sym})
-                                    <input className="coffee-input p-2 text-sm" type="number" min="0" max="9999999999.99" step=".01" required value={goalForm.data.amount} onChange={(e) => goalForm.setData('amount', e.target.value)} />
-                                </label>
-                                <label className="grid gap-1 text-xs font-medium">Expense markup (%)
-                                    <input className="coffee-input p-2 text-sm" type="number" min="0" max="99999.99" step=".01" required value={goalForm.data.markup} onChange={(e) => goalForm.setData('markup', e.target.value)} />
-                                </label>
-                            </div>
+                            <label className="grid gap-1.5 text-sm font-medium">
+                                Monthly profit target ({sym})
+                                <input
+                                    className="coffee-input px-4 py-3 text-lg font-semibold"
+                                    type="number"
+                                    min="0"
+                                    max="9999999999.99"
+                                    step=".01"
+                                    required
+                                    value={goalForm.data.amount}
+                                    onChange={(e) => goalForm.setData('amount', e.target.value)}
+                                />
+                            </label>
 
-                            {/* Live Result Preview */}
-                            <div aria-live="polite" className="rounded-lg border border-border bg-background/60 p-3.5 text-sm">
-                                <div className="mb-2 flex items-center justify-between gap-2">
-                                    <span className="text-xs font-semibold text-foreground">Effective goal preview</span>
-                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${usingMarkup ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
-                                        {usingMarkup ? `Expense + ${markupPct}% markup` : 'Fixed target'}
-                                    </span>
-                                </div>
-                                {markupPct > 0 && currentMonthExpenses > 0 && (
-                                    <div className="mb-2 flex justify-between border-b border-border/60 pb-2 text-xs text-muted-foreground">
-                                        <span>Expenses + {markupPct}% markup</span>
-                                        <span className="dc-num font-medium text-foreground">{fmtMoney(markupMonthly, sym)}</span>
+                            {/* Connected Goal Preview */}
+                            <div aria-live="polite" className="rounded-xl border border-border bg-background/60 p-4">
+                                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Connected goals (same for all dates)</p>
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                    <div className="rounded-lg border border-border/70 bg-card px-3.5 py-3">
+                                        <div className="text-xs text-muted-foreground">Daily (÷ 30)</div>
+                                        <div className="dc-num mt-1 text-base font-bold text-foreground">{fmtMoney(fixedMonthly / 30, sym)}</div>
                                     </div>
-                                )}
-                                <div className="space-y-1">
-                                    <div className="flex justify-between text-xs"><span className="text-muted-foreground">Daily (÷ 30)</span><strong className="dc-num">{fmtMoney(effectiveMonthly / 30, sym)}</strong></div>
-                                    <div className="flex justify-between text-sm"><span className="font-medium">Monthly</span><strong className="dc-num text-primary">{fmtMoney(effectiveMonthly, sym)}</strong></div>
-                                    <div className="flex justify-between text-xs"><span className="text-muted-foreground">Yearly (× 12)</span><strong className="dc-num">{fmtMoney(effectiveMonthly * 12, sym)}</strong></div>
+                                    <div className="rounded-lg border border-primary/40 bg-primary/5 px-3.5 py-3">
+                                        <div className="text-xs font-medium text-primary">Monthly</div>
+                                        <div className="dc-num mt-1 text-base font-bold text-primary">{fmtMoney(fixedMonthly, sym)}</div>
+                                    </div>
+                                    <div className="rounded-lg border border-border/70 bg-card px-3.5 py-3">
+                                        <div className="text-xs text-muted-foreground">Yearly (× 12)</div>
+                                        <div className="dc-num mt-1 text-base font-bold text-foreground">{fmtMoney(fixedMonthly * 12, sym)}</div>
+                                    </div>
                                 </div>
                             </div>
 
-                            <p className="text-[11px] text-muted-foreground">
-                                {markupPct > 0
-                                    ? 'When markup is above 0%, the active goal uses whichever is higher: your fixed target or operating expenses plus markup.'
-                                    : 'At 0% markup, your exact fixed monthly goal is used across all dates.'}
-                            </p>
-                            {Object.values(goalForm.errors).map(message => <p key={message} role="alert" className="text-xs text-destructive">{message}</p>)}
-                            <div className="flex justify-end gap-3">
-                                <button type="button" className="px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground" onClick={() => goalDialog.current?.close()}>Cancel</button>
-                                <button className="coffee-input px-4 py-2 text-xs font-semibold" disabled={goalForm.processing}>Save goal</button>
+                            {Object.values(goalForm.errors).map(message => <p key={message} role="alert" className="text-sm text-destructive">{message}</p>)}
+                            <div className="flex justify-end gap-3 pt-1">
+                                <button type="button" className="px-4 py-2.5 text-sm font-medium text-muted-foreground hover:text-foreground" onClick={() => goalDialog.current?.close()}>Cancel</button>
+                                <button className="coffee-input px-5 py-2.5 text-sm font-semibold" disabled={goalForm.processing}>Save goal</button>
                             </div>
                         </form>
                     );
