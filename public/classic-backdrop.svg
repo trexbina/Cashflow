@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e2e8f0" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#f8fafc" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#c5a693" stop-opacity="0.22"/>
+    </linearGradient>
+    <radialGradient id="mist1" cx="15%" cy="18%" r="52%">
+      <stop offset="0%" stop-color="#cbd5e1" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#f8fafc" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mist2" cx="84%" cy="80%" r="52%">
+      <stop offset="0%" stop-color="#c5a693" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#f8fafc" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="flutes" width="48" height="1000" patternUnits="userSpaceOnUse">
+      <linearGradient id="rib" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.45"/>
+        <stop offset="50%" stop-color="#94a3b8" stop-opacity="0.05"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0.35"/>
+      </linearGradient>
+      <rect width="48" height="1000" fill="url(#rib)"/>
+    </pattern>
+  </defs>
+  <rect width="1600" height="1000" fill="#f8fafc"/>
+  <rect width="1600" height="1000" fill="url(#bg)"/>
+  <rect width="1600" height="1000" fill="url(#mist1)"/>
+  <rect width="1600" height="1000" fill="url(#mist2)"/>
+  <rect width="1600" height="1000" fill="url(#flutes)"/>
+</svg>
