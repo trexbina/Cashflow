@@ -86,8 +86,9 @@ export default function ExpensesIndex({
     const theme = resolveTheme(shopSettings.ui_theme);
 
     const goalDialog = useRef<HTMLDialogElement>(null);
-    const savedTarget = String(goal.profit_goal_amount);
-    const goalForm = useForm({ period: goal.profit_goal_period, amount: savedTarget, markup: String(goal.expense_markup_percent) });
+    const savedMonthlyTarget = Number(goal.profit_goal_amount) * goalUnits[goal.profit_goal_period].monthly;
+    const savedTarget = savedMonthlyTarget.toFixed(2);
+    const goalForm = useForm({ period: 'monthly' as GoalPeriod, amount: savedTarget, markup: String(goal.expense_markup_percent) });
     const changePeriod = (mode: string, date = selectedDate, end = to) => {
         if (date && end) router.get('/expenses', { period: mode, date, ...(mode === 'range' ? { end: end < date ? date : end } : {}) }, { preserveScroll: true });
     };
@@ -193,12 +194,12 @@ export default function ExpensesIndex({
                             value={fmtMoney(dailySummary.profit_goal, sym)}
                             sub={
                                 period === 'day'
-                                    ? `Fixed daily target: ${fmtMoney(Number(savedTarget) * goalUnits[goal.profit_goal_period].daily, sym)} · ${Number(goal.expense_markup_percent)}% expense markup`
+                                    ? `Daily: ${fmtMoney(savedMonthlyTarget / 30, sym)} · Monthly: ${fmtMoney(savedMonthlyTarget, sym)}`
                                     : period === 'month'
-                                      ? `Fixed monthly target: ${fmtMoney(Number(savedTarget) * goalUnits[goal.profit_goal_period].monthly, sym)} · ${Number(goal.expense_markup_percent)}% expense markup`
+                                      ? `Monthly: ${fmtMoney(savedMonthlyTarget, sym)} · Daily: ${fmtMoney(savedMonthlyTarget / 30, sym)}`
                                       : period === 'year'
-                                        ? `Fixed yearly target: ${fmtMoney(Number(savedTarget) * goalUnits[goal.profit_goal_period].yearly, sym)} · ${Number(goal.expense_markup_percent)}% expense markup`
-                                        : `Saved ${goal.profit_goal_period} target: ${fmtMoney(Number(savedTarget), sym)} · ${Number(goal.expense_markup_percent)}% expense markup`
+                                        ? `Yearly: ${fmtMoney(savedMonthlyTarget * 12, sym)} · Monthly: ${fmtMoney(savedMonthlyTarget, sym)}`
+                                        : `Monthly target: ${fmtMoney(savedMonthlyTarget, sym)}`
                             }
                         />
                         <SummaryTile
@@ -399,25 +400,21 @@ export default function ExpensesIndex({
                     e.preventDefault();
                     goalForm.post('/expenses/goal', { preserveScroll: true, onSuccess: () => goalDialog.current?.close() });
                 }}>
-                    <h3 id="goal-heading" className="dc-h text-xl">Profit goal</h3>
-                    <label className="grid gap-1">Goal period
-                        <select className="coffee-input p-2" value={goalForm.data.period} onChange={(e) => {
-                            const next = e.target.value as GoalPeriod;
-                            goalForm.setData('period', next);
-                        }}><option value="daily">Daily</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select>
-                    </label>
-                    <label className="grid gap-1">Profit target ({sym})
+                    <h3 id="goal-heading" className="dc-h text-xl">Monthly profit goal</h3>
+                    <label className="grid gap-1">Monthly profit target ({sym})
                         <input className="coffee-input p-2" type="number" min="0" max="9999999999.99" step=".01" required value={goalForm.data.amount} onChange={(e) => goalForm.setData('amount', e.target.value)} />
                     </label>
                     <div aria-live="polite" className="rounded-lg border border-border p-3 text-sm">
-                        <p className="mb-2 text-xs text-muted-foreground">Fixed goal equivalents (same for all dates)</p>
-                        {(['daily', 'monthly', 'yearly'] as const).map(key => <div key={key} className="flex justify-between"><span className="capitalize">{key}</span><strong>{fmtMoney(Number(goalForm.data.amount) * goalUnits[goalForm.data.period][key], sym)}</strong></div>)}
+                        <p className="mb-2 text-xs text-muted-foreground">Connected goals (same for all dates)</p>
+                        <div className="flex justify-between"><span>Daily (÷ 30)</span><strong>{fmtMoney((Number(goalForm.data.amount) || 0) / 30, sym)}</strong></div>
+                        <div className="flex justify-between"><span>Monthly</span><strong>{fmtMoney(Number(goalForm.data.amount) || 0, sym)}</strong></div>
+                        <div className="flex justify-between"><span>Yearly (× 12)</span><strong>{fmtMoney((Number(goalForm.data.amount) || 0) * 12, sym)}</strong></div>
                     </div>
                     <label className="grid gap-1">Markup on operating expenses (%)
                         <input className="coffee-input p-2" type="number" min="0" max="99999.99" step=".01" required value={goalForm.data.markup} onChange={(e) => goalForm.setData('markup', e.target.value)} />
                     </label>
-                    <p className="text-xs text-muted-foreground">The net-profit goal is the higher of your fixed target or operating expenses plus markup. When expenses are positive, the goal exceeds them by at least ₱0.01. Uses a fixed 30-day month / 360-day year so daily, monthly, and yearly targets stay identical across all dates.</p>
-                    {Object.values(goalForm.errors).map(message => <p key={message} role="alert">{message}</p>)}
+                    <p className="text-xs text-muted-foreground">Set 0% markup to always use your exact fixed goal. Daily (÷ 30), Monthly, and Yearly (× 12) stay connected and identical across all dates.</p>
+                    {Object.values(goalForm.errors).map(message => <p key={message} role="alert" className="text-xs text-destructive">{message}</p>)}
                     <div className="flex justify-end gap-3"><button type="button" onClick={() => goalDialog.current?.close()}>Cancel</button>
                         <button className="coffee-input px-4 py-2" disabled={goalForm.processing}>Save goal</button></div>
                 </form>

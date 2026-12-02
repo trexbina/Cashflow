@@ -18,13 +18,16 @@ class AnalyticsService
 {
     private function profitTarget(ShopSetting $settings, Carbon $start, Carbon $end, float $expenses): float
     {
-        $fixed = $settings->profit_goal_amount * $this->goalUnits($settings->profit_goal_period ?? 'daily', $start, $end);
+        $fixed = $settings->profit_goal_amount * $this->goalUnits($settings->profit_goal_period ?? 'monthly', $start, $end);
 
-        $expenseFloor = $expenses > 0
-            ? $expenses + max(0.01, round($expenses * $settings->expense_markup_percent / 100, 2))
-            : 0;
+        $markup = (float) ($settings->expense_markup_percent ?? 0);
+        if ($markup > 0 && $expenses > 0) {
+            $expenseFloor = $expenses + round($expenses * $markup / 100, 2);
 
-        return round(max($fixed, $expenseFloor), 2);
+            return round(max($fixed, $expenseFloor), 2);
+        }
+
+        return round($fixed, 2);
     }
 
     public function goalUnits(string $period, Carbon $start, Carbon $end): float

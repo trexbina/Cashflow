@@ -176,17 +176,22 @@ class ExpenseController extends Controller
     {
         abort_unless($request->user()?->isOwner(), 403);
         $data = $request->validate([
-            'period' => ['required', 'in:daily,monthly,yearly'],
-            'amount' => ['required', 'numeric', 'decimal:0,2', 'between:0,9999999999.99'],
-            'markup' => ['required', 'numeric', 'decimal:0,2', 'between:0,99999.99'],
+            'amount' => ['required', 'numeric', 'between:0,9999999999.99'],
+            'markup' => ['nullable', 'numeric', 'between:0,99999.99'],
         ]);
+        $monthly = round((float) $data['amount'], 2);
+        $markup = round((float) ($data['markup'] ?? 0), 2);
+
         ShopSetting::current()->update([
-            'profit_goal_period' => $data['period'],
-            'profit_goal_amount' => $data['amount'],
-            'expense_markup_percent' => $data['markup'],
+            'profit_goal_period' => 'monthly',
+            'profit_goal_amount' => $monthly,
+            'daily_profit_goal' => round($monthly / 30, 2),
+            'monthly_profit_goal' => $monthly,
+            'yearly_profit_goal' => round($monthly * 12, 2),
+            'expense_markup_percent' => $markup,
         ]);
 
-        return back()->with('success', 'Profit goal saved.');
+        return back()->with('success', 'Monthly profit goal saved.');
     }
 
     public function store(Request $request): RedirectResponse
