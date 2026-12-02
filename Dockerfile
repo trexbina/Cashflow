@@ -27,7 +27,9 @@ COPY --from=assets /app/public/build ./public/build
 
 RUN composer install --no-dev --optimize-autoloader --no-interaction \
     && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
-    && chmod -R 777 storage bootstrap/cache
+    && chmod -R 777 storage bootstrap/cache \
+    && php artisan view:cache \
+    && printf "log_errors = On\nerror_log = /dev/stderr\n" > /usr/local/etc/php/conf.d/99-errors.ini
 
 COPY Caddyfile /etc/frankenphp/Caddyfile
 
