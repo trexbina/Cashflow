@@ -63,6 +63,8 @@ interface Props {
         paid_this_period: number;
         still_owed: number;
     };
+    currentMonthExpenses: number;
+    currentMonthLabel: string;
     categories: Array<{ id: number; name: string }>;
     paymentAccounts: Array<{ id: number; name: string; type: string }>;
     selectedDate: string;
@@ -75,6 +77,8 @@ export default function ExpensesIndex({
     period, from, to, goal, breakdown, goalUnits,
     dailySummary,
     totals,
+    currentMonthExpenses,
+    currentMonthLabel,
     categories,
     paymentAccounts,
     selectedDate,
@@ -395,29 +399,89 @@ export default function ExpensesIndex({
                 </div>
             </div>
 
-            <dialog ref={goalDialog} aria-labelledby="goal-heading" className="m-auto w-[min(92vw,26rem)] rounded-xl border border-border bg-card p-6 text-foreground shadow-xl backdrop:bg-black/40">
-                <form className="grid gap-4" onSubmit={(e) => {
-                    e.preventDefault();
-                    goalForm.post('/expenses/goal', { preserveScroll: true, onSuccess: () => goalDialog.current?.close() });
-                }}>
-                    <h3 id="goal-heading" className="dc-h text-xl">Monthly profit goal</h3>
-                    <label className="grid gap-1">Monthly profit target ({sym})
-                        <input className="coffee-input p-2" type="number" min="0" max="9999999999.99" step=".01" required value={goalForm.data.amount} onChange={(e) => goalForm.setData('amount', e.target.value)} />
-                    </label>
-                    <div aria-live="polite" className="rounded-lg border border-border p-3 text-sm">
-                        <p className="mb-2 text-xs text-muted-foreground">Connected goals (same for all dates)</p>
-                        <div className="flex justify-between"><span>Daily (÷ 30)</span><strong>{fmtMoney((Number(goalForm.data.amount) || 0) / 30, sym)}</strong></div>
-                        <div className="flex justify-between"><span>Monthly</span><strong>{fmtMoney(Number(goalForm.data.amount) || 0, sym)}</strong></div>
-                        <div className="flex justify-between"><span>Yearly (× 12)</span><strong>{fmtMoney((Number(goalForm.data.amount) || 0) * 12, sym)}</strong></div>
-                    </div>
-                    <label className="grid gap-1">Markup on operating expenses (%)
-                        <input className="coffee-input p-2" type="number" min="0" max="99999.99" step=".01" required value={goalForm.data.markup} onChange={(e) => goalForm.setData('markup', e.target.value)} />
-                    </label>
-                    <p className="text-xs text-muted-foreground">Set 0% markup to always use your exact fixed goal. Daily (÷ 30), Monthly, and Yearly (× 12) stay connected and identical across all dates.</p>
-                    {Object.values(goalForm.errors).map(message => <p key={message} role="alert" className="text-xs text-destructive">{message}</p>)}
-                    <div className="flex justify-end gap-3"><button type="button" onClick={() => goalDialog.current?.close()}>Cancel</button>
-                        <button className="coffee-input px-4 py-2" disabled={goalForm.processing}>Save goal</button></div>
-                </form>
+            <dialog ref={goalDialog} aria-labelledby="goal-heading" className="m-auto w-[min(94vw,28rem)] rounded-xl border border-border bg-card p-6 text-foreground shadow-xl backdrop:bg-black/40">
+                {(() => {
+                    const fixedMonthly = Math.max(0, Number(goalForm.data.amount) || 0);
+                    const markupPct = Math.max(0, Number(goalForm.data.markup) || 0);
+                    const markupMonthly = markupPct > 0 && currentMonthExpenses > 0
+                        ? currentMonthExpenses * (1 + markupPct / 100)
+                        : 0;
+                    const usingMarkup = markupMonthly > fixedMonthly;
+                    const effectiveMonthly = usingMarkup ? markupMonthly : fixedMonthly;
+
+                    return (
+                        <form className="grid gap-4" onSubmit={(e) => {
+                            e.preventDefault();
+                            goalForm.post('/expenses/goal', { preserveScroll: true, onSuccess: () => goalDialog.current?.close() });
+                        }}>
+                            <div>
+                                <h3 id="goal-heading" className="dc-h text-xl">Monthly profit goal</h3>
+                                <p className="mt-0.5 text-xs text-muted-foreground">Set one monthly target; daily and yearly goals stay connected across all dates.</p>
+                            </div>
+
+                            {/* Current Month Expenses Reference */}
+                            <div className="rounded-lg border border-dc-band-line/70 bg-dc-band/35 px-3.5 py-2.5 text-xs">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="font-medium text-muted-foreground">Current expenses ({currentMonthLabel})</span>
+                                    <strong className="dc-num text-sm font-bold text-foreground">{fmtMoney(currentMonthExpenses, sym)}</strong>
+                                </div>
+                                <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+                                    <span>Avg. daily expense: {fmtMoney(currentMonthExpenses / 30, sym)}</span>
+                                    {currentMonthExpenses > 0 && (
+                                        <button
+                                            type="button"
+                                            className="font-semibold text-primary underline-offset-2 hover:underline"
+                                            onClick={() => goalForm.setData('amount', currentMonthExpenses.toFixed(2))}
+                                        >
+                                            Match expenses
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <label className="grid gap-1 text-xs font-medium">Monthly profit target ({sym})
+                                    <input className="coffee-input p-2 text-sm" type="number" min="0" max="9999999999.99" step=".01" required value={goalForm.data.amount} onChange={(e) => goalForm.setData('amount', e.target.value)} />
+                                </label>
+                                <label className="grid gap-1 text-xs font-medium">Expense markup (%)
+                                    <input className="coffee-input p-2 text-sm" type="number" min="0" max="99999.99" step=".01" required value={goalForm.data.markup} onChange={(e) => goalForm.setData('markup', e.target.value)} />
+                                </label>
+                            </div>
+
+                            {/* Live Result Preview */}
+                            <div aria-live="polite" className="rounded-lg border border-border bg-background/60 p-3.5 text-sm">
+                                <div className="mb-2 flex items-center justify-between gap-2">
+                                    <span className="text-xs font-semibold text-foreground">Effective goal preview</span>
+                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${usingMarkup ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                                        {usingMarkup ? `Expense + ${markupPct}% markup` : 'Fixed target'}
+                                    </span>
+                                </div>
+                                {markupPct > 0 && currentMonthExpenses > 0 && (
+                                    <div className="mb-2 flex justify-between border-b border-border/60 pb-2 text-xs text-muted-foreground">
+                                        <span>Expenses + {markupPct}% markup</span>
+                                        <span className="dc-num font-medium text-foreground">{fmtMoney(markupMonthly, sym)}</span>
+                                    </div>
+                                )}
+                                <div className="space-y-1">
+                                    <div className="flex justify-between text-xs"><span className="text-muted-foreground">Daily (÷ 30)</span><strong className="dc-num">{fmtMoney(effectiveMonthly / 30, sym)}</strong></div>
+                                    <div className="flex justify-between text-sm"><span className="font-medium">Monthly</span><strong className="dc-num text-primary">{fmtMoney(effectiveMonthly, sym)}</strong></div>
+                                    <div className="flex justify-between text-xs"><span className="text-muted-foreground">Yearly (× 12)</span><strong className="dc-num">{fmtMoney(effectiveMonthly * 12, sym)}</strong></div>
+                                </div>
+                            </div>
+
+                            <p className="text-[11px] text-muted-foreground">
+                                {markupPct > 0
+                                    ? 'When markup is above 0%, the active goal uses whichever is higher: your fixed target or operating expenses plus markup.'
+                                    : 'At 0% markup, your exact fixed monthly goal is used across all dates.'}
+                            </p>
+                            {Object.values(goalForm.errors).map(message => <p key={message} role="alert" className="text-xs text-destructive">{message}</p>)}
+                            <div className="flex justify-end gap-3">
+                                <button type="button" className="px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground" onClick={() => goalDialog.current?.close()}>Cancel</button>
+                                <button className="coffee-input px-4 py-2 text-xs font-semibold" disabled={goalForm.processing}>Save goal</button>
+                            </div>
+                        </form>
+                    );
+                })()}
             </dialog>
             {/* Add Expense Modal */}
             <AddExpenseModal

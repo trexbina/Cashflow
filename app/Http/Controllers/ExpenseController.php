@@ -75,6 +75,12 @@ class ExpenseController extends Controller
             'yearly' => ['daily' => 1 / 360, 'monthly' => 1 / 12, 'yearly' => 1.0],
         ];
 
+        $monthStart = $anchor->copy()->startOfMonth()->toDateString();
+        $monthEnd = $anchor->copy()->endOfMonth()->toDateString();
+        $currentMonthSummary = $period === 'month'
+            ? $dailySummary
+            : $this->analytics->periodSummary($monthStart, $monthEnd);
+
         return Inertia::render('Expenses/Index', [
             'expenses' => $expenses,
             'unpaidExpenses' => $unpaidExpenses,
@@ -84,6 +90,8 @@ class ExpenseController extends Controller
                 'paid_this_period' => $paidTodayTotal,
                 'still_owed' => $stillOwedTotal,
             ],
+            'currentMonthExpenses' => (float) ($currentMonthSummary['operating_expenses'] ?? 0),
+            'currentMonthLabel' => $anchor->format('F Y'),
             'categories' => ExpenseCategory::where('is_active', true)->orderBy('sort_order')->get(['id', 'name']),
             'paymentAccounts' => PaymentAccount::where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'type']),
             'shifts' => Shift::latest('business_date')->latest('id')->limit(20)->get(['id', 'business_date', 'shift_label', 'status']),
