@@ -29,22 +29,17 @@ class AnalyticsService
 
     public function goalUnits(string $period, Carbon $start, Carbon $end): float
     {
-        $fixed = $start->diffInDays($end) + 1;
+        $days = $start->diffInDays($end) + 1;
+
         if ($period === 'yearly') {
-            $fixed = 0;
-            for ($date = $start->copy(); $date->lte($end); $date->startOfYear()->addYear()) {
-                $last = $date->copy()->endOfYear()->startOfDay()->min($end);
-                $fixed += ($date->diffInDays($last) + 1) / $date->daysInYear;
-            }
-        } elseif ($period === 'monthly') {
-            $fixed = 0;
-            for ($date = $start->copy(); $date->lte($end); $date->startOfMonth()->addMonth()) {
-                $last = $date->copy()->endOfMonth()->startOfDay()->min($end);
-                $fixed += ($date->diffInDays($last) + 1) / $date->daysInMonth;
-            }
+            return $days / 360;
         }
 
-        return $fixed;
+        if ($period === 'monthly') {
+            return $days / 30;
+        }
+
+        return (float) $days;
     }
 
     public function calculateExpectedDrawerCash(Shift $shift): float

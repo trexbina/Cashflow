@@ -69,12 +69,11 @@ class ExpenseController extends Controller
 
         $stillOwedTotal = round((float) $unpaidExpenses->sum('amount'), 2);
 
-        $goalUnits = [];
-        foreach (['daily', 'monthly', 'yearly'] as $basis) {
-            foreach (['daily' => 'day', 'monthly' => 'month', 'yearly' => 'year'] as $key => $unit) {
-                $goalUnits[$basis][$key] = $this->analytics->goalUnits($basis, $anchor->copy()->startOf($unit), $anchor->copy()->endOf($unit)->startOfDay());
-            }
-        }
+        $goalUnits = [
+            'daily' => ['daily' => 1.0, 'monthly' => 30.0, 'yearly' => 360.0],
+            'monthly' => ['daily' => 1 / 30, 'monthly' => 1.0, 'yearly' => 12.0],
+            'yearly' => ['daily' => 1 / 360, 'monthly' => 1 / 12, 'yearly' => 1.0],
+        ];
 
         return Inertia::render('Expenses/Index', [
             'expenses' => $expenses,
