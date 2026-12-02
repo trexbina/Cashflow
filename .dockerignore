@@ -1,0 +1,16 @@
+.git
+.github
+.vercel
+.env
+.env.local
+.env.backup
+.env.production
+node_modules
+vendor
+public/build
+public/hot
+storage/logs/*.log
+storage/*.key
+*.sql
+database/backups
+
