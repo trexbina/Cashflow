@@ -27,6 +27,8 @@ class DashboardController extends Controller
 
         $today = Carbon::today();
         $todayStr = $today->toDateString();
+        $selectedMonth = $today->format('Y-m');
+        $availableMonths = [];
 
         $selectedDate = $request->string('date')->toString() ?: $todayStr;
         $selectedFrom = $request->string('from_date')->toString() ?: $today->copy()->subDays(6)->toDateString();
@@ -47,9 +49,19 @@ class DashboardController extends Controller
             $toDate = $dTo->toDateString();
             $periodLabel = $dFrom->format('M j, Y').' – '.$dTo->format('M j, Y');
         } elseif ($period === 'month') {
-            $fromDate = $today->copy()->startOfMonth()->toDateString();
-            $toDate = $today->copy()->endOfMonth()->toDateString();
-            $periodLabel = $today->format('F Y');
+            $saleDates = Sale::selectRaw('DATE(business_date) as d')->distinct();
+            $expenseDates = Expense::selectRaw('DATE(date_incurred) as d')->distinct();
+            $availableMonths = $saleDates->union($expenseDates)->toBase()->pluck('d')
+                ->filter()->map(fn (string $date): string => substr($date, 0, 7))
+                ->push($selectedMonth)->unique()->sortDesc()->values()->all();
+            $requestedMonth = $request->query('month');
+            if (in_array($requestedMonth, $availableMonths, true)) {
+                $selectedMonth = $requestedMonth;
+            }
+            $monthStart = Carbon::createFromFormat('!Y-m', $selectedMonth);
+            $fromDate = $monthStart->toDateString();
+            $toDate = $monthStart->copy()->endOfMonth()->toDateString();
+            $periodLabel = $monthStart->format('F Y');
         } elseif ($period === 'year') {
             $fromDate = $today->copy()->startOfYear()->toDateString();
             $toDate = $today->copy()->endOfYear()->toDateString();
@@ -148,7 +160,7 @@ class DashboardController extends Controller
         $totalUsers = User::count();
         $activeUsers = User::where('is_active', true)->count();
 
-        $monthlyBudget = BudgetController::monthlySummary($today->format('Y-m'));
+        $monthlyBudget = BudgetController::monthlySummary($selectedMonth);
 
         $unpaidQuery = Expense::where('payment_status', 'unpaid');
         $unpaidExpenses = [
@@ -163,8 +175,10 @@ class DashboardController extends Controller
         return Inertia::render('Dashboard/Index', [
             'period' => $period,
             'periodLabel' => $periodLabel,
+            'availableMonths' => $availableMonths,
             'today' => $todayStr,
             'filters' => [
+                'month' => $selectedMonth,
                 'date' => $selectedDate,
                 'from_date' => $fromDate,
                 'to_date' => $toDate,

@@ -29,8 +29,10 @@ import { fmtMoney } from '@/lib/format';
 interface Props {
     period: 'today' | 'date' | 'range' | 'month' | 'year';
     periodLabel: string;
+    availableMonths: string[];
     today: string;
     filters: {
+        month: string;
         date: string;
         from_date: string;
         to_date: string;
@@ -134,6 +136,7 @@ interface Props {
 export default function DashboardIndex({
     period,
     periodLabel,
+    availableMonths,
     today,
     filters,
     summary,
@@ -161,12 +164,13 @@ export default function DashboardIndex({
 
     const navigateDashboard = (
         nextPeriod: string,
-        overrides?: { date?: string; from_date?: string; to_date?: string },
+        overrides?: { date?: string; from_date?: string; to_date?: string; month?: string },
     ) => {
         router.get(
             '/dashboard',
             {
                 period: nextPeriod,
+                month: nextPeriod === 'month' ? overrides?.month ?? filters.month : undefined,
                 date: overrides?.date ?? selectedDate,
                 from_date: overrides?.from_date ?? fromDate,
                 to_date: overrides?.to_date ?? toDate,
@@ -216,7 +220,7 @@ export default function DashboardIndex({
                                     { value: 'today', label: 'Today' },
                                     { value: 'date', label: 'Select Date' },
                                     { value: 'range', label: 'Date Range' },
-                                    { value: 'month', label: 'This Month' },
+                                    { value: 'month', label: 'Month' },
                                     { value: 'year', label: 'This Year' },
                                 ]}
                                 value={period}
@@ -225,7 +229,26 @@ export default function DashboardIndex({
                         </div>
                     </div>
 
-                    {/* Large, Clearly Labeled Calendar Picker Bar for Select Date / Date Range */}
+                    {period === 'month' && (
+                        <div className="mt-4 rounded-2xl border border-primary/20 bg-primary/5 p-4">
+                            <label htmlFor="dashboard-month" className="block text-xs font-bold uppercase tracking-wider text-primary">
+                                Choose Month
+                            </label>
+                            <select
+                                id="dashboard-month"
+                                value={filters.month}
+                                onChange={(event) => navigateDashboard('month', { month: event.target.value })}
+                                className="coffee-input mt-1.5 rounded-xl px-4 py-2.5 text-base font-bold text-foreground"
+                            >
+                                {availableMonths.map(month => (
+                                    <option key={month} value={month}>
+                                        {new Date(`${month}-01T00:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
+
                     {(period === 'date' || period === 'range') && (
                         <div className="mt-4 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-4">
                             {period === 'date' ? (
@@ -333,7 +356,7 @@ export default function DashboardIndex({
                                 </span>
                             </Button>
                         </Link>
-                        <Link href="/budgets">
+                        <Link href={`/budgets?month=${monthlyBudget.month}`}>
                             <Button variant="glass" size="regular">
                                 <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
                                     <Target className="size-4 text-primary" />
@@ -557,7 +580,7 @@ export default function DashboardIndex({
                         </div>
 
                         <Link
-                            href="/budgets"
+                            href={`/budgets?month=${monthlyBudget.month}`}
                             className="inline-flex items-center gap-1.5 rounded-xl bg-primary/12 px-4 py-2 text-sm font-bold text-primary transition hover:bg-primary/20"
                         >
                             {monthlyBudget.items.length === 0 ? 'Set Monthly Budget' : 'Manage Budgets'}
