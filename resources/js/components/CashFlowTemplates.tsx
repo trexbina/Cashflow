@@ -238,34 +238,44 @@ export default function CashFlowTemplates({
     const liveStock = Math.round(Math.abs(statement.operating.stock_paid || 0) * 100) / 100;
     const liveWithdrawals = Math.round(Math.abs(statement.financing.owner_withdrawals || 0) * 100) / 100;
 
+    // Actual period label from statement.from_date (e.g. "December 2026")
+    const actualMonthLabel = useMemo(() => {
+        const d = new Date(`${statement.from_date}T00:00:00`);
+        if (Number.isNaN(d.getTime())) return `${statement.from_date} to ${statement.to_date}`;
+        return d.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+    }, [statement.from_date, statement.to_date]);
+
     // Template 1: Formal Investing
     const [investingPurchases, setInvestingPurchases] = useState('0');
     const [investingDisposals, setInvestingDisposals] = useState('0');
 
-    // Template 2: Business Forecast
-    const [forecastHorizon, setForecastHorizon] = useState<'12m' | '13w'>('12m');
-    const [fOpening, setFOpening] = useState(String(liveEndingCash));
+    // Template 2: Business Forecast (default: actual 1-month period, no fake repetition)
+    const [forecastHorizon, setForecastHorizon] = useState<'actual' | '12m' | '13w'>('actual');
+    const [fOpening, setFOpening] = useState(String(liveOpeningCash));
     const [fSales, setFSales] = useState(String(liveSales));
     const [fOtherIn, setFOtherIn] = useState(String(liveOtherIn));
     const [fExpenses, setFExpenses] = useState(String(liveExpenses));
     const [fSuppliers, setFSuppliers] = useState(String(liveStock));
     const [fTaxesLoans, setFTaxesLoans] = useState(String(liveWithdrawals));
 
-    // Template 3: Personal / Household (synced to live cash flow — 0 when no data)
+    // Template 3: Personal / Household (default: actual 1-month period)
+    const [personalHorizon, setPersonalHorizon] = useState<'actual' | '12m'>('actual');
     const [pSalary, setPSalary] = useState(String(liveSales));
     const [pSide, setPSide] = useState(String(liveOtherIn));
     const [pFixed, setPFixed] = useState(String(liveExpenses));
     const [pVariable, setPVariable] = useState(String(liveStock));
     const [pSavingsTransfer, setPSavingsTransfer] = useState(String(liveWithdrawals));
 
-    // Template 4: Freelancer / Variable-Income (synced to live cash flow — 0 when no data)
+    // Template 4: Freelancer / Variable-Income (default: actual 1-month period)
+    const [freelancerHorizon, setFreelancerHorizon] = useState<'actual' | '12m'>('actual');
     const [flBaseIncome, setFlBaseIncome] = useState(String(liveSales + liveOtherIn));
     const [flSurvivalFloor, setFlSurvivalFloor] = useState(String(liveExpenses + liveStock));
     const [flTaxRate, setFlTaxRate] = useState('0');
     const [flStartBuffer, setFlStartBuffer] = useState(String(liveOpeningCash));
 
-    // Template 5: Scenario & Sensitivity (synced to live cash flow — 0 when no data)
-    const [scOpening, setScOpening] = useState(String(liveEndingCash));
+    // Template 5: Scenario & Sensitivity (default: actual 1-month period)
+    const [scenarioHorizon, setScenarioHorizon] = useState<'actual' | '12m'>('actual');
+    const [scOpening, setScOpening] = useState(String(liveOpeningCash));
     const [scBaseRev, setScBaseRev] = useState(String(liveSales));
     const [scBaseExp, setScBaseExp] = useState(String(liveExpenses + liveStock));
     const [scRevGrowth, setScRevGrowth] = useState('0');
@@ -275,7 +285,7 @@ export default function CashFlowTemplates({
 
     // Re-sync live values whenever date range / statement refreshes
     useEffect(() => {
-        setFOpening(String(liveEndingCash));
+        setFOpening(String(liveOpeningCash));
         setFSales(String(liveSales));
         setFOtherIn(String(liveOtherIn));
         setFExpenses(String(liveExpenses));
@@ -292,7 +302,7 @@ export default function CashFlowTemplates({
         setFlSurvivalFloor(String(liveExpenses + liveStock));
         setFlStartBuffer(String(liveOpeningCash));
 
-        setScOpening(String(liveEndingCash));
+        setScOpening(String(liveOpeningCash));
         setScBaseRev(String(liveSales));
         setScBaseExp(String(liveExpenses + liveStock));
     }, [
@@ -319,8 +329,8 @@ export default function CashFlowTemplates({
 
     // Template 2 calculations
     const forecastRows = useMemo(() => {
-        const periods = forecastHorizon === '12m' ? 12 : 13;
-        const scale = forecastHorizon === '12m' ? 1 : 0.25;
+        const periods = forecastHorizon === 'actual' ? 1 : forecastHorizon === '12m' ? 12 : 13;
+        const scale = forecastHorizon === '13w' ? 0.25 : 1;
         let opening = Number(fOpening || 0);
         const inflows = (Number(fSales || 0) + Number(fOtherIn || 0)) * scale;
         const outflows =
@@ -330,7 +340,12 @@ export default function CashFlowTemplates({
             const net = Math.round((inflows - outflows) * 100) / 100;
             const closing = Math.round((opening + net) * 100) / 100;
             const row = {
-                label: forecastHorizon === '12m' ? `Month ${idx + 1}` : `Week ${idx + 1}`,
+                label:
+                    forecastHorizon === 'actual'
+                        ? actualMonthLabel
+                        : forecastHorizon === '12m'
+                          ? `Month ${idx + 1}`
+                          : `Week ${idx + 1}`,
                 opening: Math.round(opening * 100) / 100,
                 inflows: Math.round(inflows * 100) / 100,
                 outflows: Math.round(outflows * 100) / 100,
@@ -340,7 +355,7 @@ export default function CashFlowTemplates({
             opening = closing;
             return row;
         });
-    }, [forecastHorizon, fOpening, fSales, fOtherIn, fExpenses, fSuppliers, fTaxesLoans]);
+    }, [forecastHorizon, actualMonthLabel, fOpening, fSales, fOtherIn, fExpenses, fSuppliers, fTaxesLoans]);
 
     // Template 3 calculations
     const personalRows = useMemo(() => {
@@ -352,6 +367,7 @@ export default function CashFlowTemplates({
         const savingsRate =
             inflow > 0 ? Math.round(((savings + Math.max(0, net)) / inflow) * 1000) / 10 : 0;
 
+        const labels = personalHorizon === 'actual' ? [actualMonthLabel] : MONTHS_12;
         let cumulative = 0;
         return {
             inflow,
@@ -360,21 +376,22 @@ export default function CashFlowTemplates({
             savings,
             net,
             savingsRate,
-            months: MONTHS_12.map((m) => {
+            months: labels.map((m) => {
                 cumulative = Math.round((cumulative + net) * 100) / 100;
                 return { month: m, inflow, fixed, variable, savings, net, cumulative };
             }),
         };
-    }, [pSalary, pSide, pFixed, pVariable, pSavingsTransfer]);
+    }, [personalHorizon, actualMonthLabel, pSalary, pSide, pFixed, pVariable, pSavingsTransfer]);
 
-    // Template 4 calculations (no hardcoded seasonal multipliers — purely dynamic!)
+    // Template 4 calculations (purely dynamic, 1 month by default)
     const freelancerRows = useMemo(() => {
         const base = Number(flBaseIncome || 0);
         const floor = Number(flSurvivalFloor || 0);
         const taxPct = Math.max(0, Math.min(60, Number(flTaxRate || 0))) / 100;
+        const labels = freelancerHorizon === 'actual' ? [actualMonthLabel] : MONTHS_12;
         let buffer = Number(flStartBuffer || 0);
 
-        return MONTHS_12.map((m) => {
+        return labels.map((m) => {
             const gross = Math.round(base * 100) / 100;
             const taxReserve = Math.round(gross * taxPct * 100) / 100;
             const afterTax = Math.round((gross - taxReserve) * 100) / 100;
@@ -382,9 +399,9 @@ export default function CashFlowTemplates({
             buffer = Math.round((buffer + surplusDeficit) * 100) / 100;
             return { month: m, gross, taxReserve, afterTax, floor, surplusDeficit, buffer };
         });
-    }, [flBaseIncome, flSurvivalFloor, flTaxRate, flStartBuffer]);
+    }, [freelancerHorizon, actualMonthLabel, flBaseIncome, flSurvivalFloor, flTaxRate, flStartBuffer]);
 
-    // Template 5 calculations
+    // Template 5 calculations (1 month by default)
     const scenarioRows = useMemo(() => {
         const growth = Number(scRevGrowth || 0) / 100;
         const inflation = Number(scExpInflation || 0) / 100;
@@ -392,12 +409,13 @@ export default function CashFlowTemplates({
         const worstFactor = Math.max(0.1, 1 - Number(scWorstDrop || 0) / 100);
         const baseRev0 = Number(scBaseRev || 0);
         const baseExp0 = Number(scBaseExp || 0);
+        const labels = scenarioHorizon === 'actual' ? [actualMonthLabel] : MONTHS_12;
 
         let bestBal = Number(scOpening || 0);
         let baseBal = Number(scOpening || 0);
         let worstBal = Number(scOpening || 0);
 
-        return MONTHS_12.map((m, idx) => {
+        return labels.map((m, idx) => {
             const revBase = baseRev0 * Math.pow(1 + growth, idx);
             const expBase = baseExp0 * Math.pow(1 + inflation, idx);
 
@@ -411,7 +429,7 @@ export default function CashFlowTemplates({
 
             return { month: m, bestBal, baseBal, worstBal };
         });
-    }, [scOpening, scBaseRev, scBaseExp, scRevGrowth, scExpInflation, scBestBoost, scWorstDrop]);
+    }, [scenarioHorizon, actualMonthLabel, scOpening, scBaseRev, scBaseExp, scRevGrowth, scExpInflation, scBestBoost, scWorstDrop]);
 
     // Unified export payload builder for templates 2–5
     const getActiveExportPayload = () => {
@@ -866,11 +884,14 @@ export default function CashFlowTemplates({
                             </label>
                             <select
                                 value={forecastHorizon}
-                                onChange={(e) => setForecastHorizon(e.target.value as '12m' | '13w')}
+                                onChange={(e) =>
+                                    setForecastHorizon(e.target.value as 'actual' | '12m' | '13w')
+                                }
                                 className="coffee-input mt-1 w-full rounded-lg px-2 py-1.5 text-xs font-bold"
                             >
-                                <option value="12m">12-Month</option>
-                                <option value="13w">13-Week</option>
+                                <option value="actual">Actual ({actualMonthLabel})</option>
+                                <option value="12m">12-Month Projection</option>
+                                <option value="13w">13-Week Projection</option>
                             </select>
                         </div>
                         <div>
@@ -1068,10 +1089,13 @@ export default function CashFlowTemplates({
                         </div>
                         <div className="rounded-xl border border-border bg-white/70 p-4">
                             <div className="text-xs font-semibold text-muted-foreground">
-                                12-Month Cumulative Balance
+                                {personalHorizon === 'actual' ? `${actualMonthLabel} Balance` : '12-Month Cumulative Balance'}
                             </div>
                             <div className="dc-num mt-1 text-2xl font-extrabold text-foreground">
-                                {fmtMoney(personalRows.months[11]?.cumulative ?? 0, sym)}
+                                {fmtMoney(
+                                    personalRows.months[personalRows.months.length - 1]?.cumulative ?? 0,
+                                    sym,
+                                )}
                             </div>
                         </div>
                     </div>
@@ -1319,26 +1343,26 @@ export default function CashFlowTemplates({
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-4">
                             <div className="text-xs font-bold uppercase text-emerald-800">
-                                Best Case (Month 12)
+                                Best Case ({scenarioHorizon === 'actual' ? actualMonthLabel : 'Month 12'})
                             </div>
                             <div className="dc-num mt-1 text-2xl font-extrabold text-emerald-700">
-                                {fmtMoney(scenarioRows[11]?.bestBal ?? 0, sym)}
+                                {fmtMoney(scenarioRows[scenarioRows.length - 1]?.bestBal ?? 0, sym)}
                             </div>
                         </div>
                         <div className="rounded-xl border border-primary/30 bg-primary/10 p-4">
                             <div className="text-xs font-bold uppercase text-primary">
-                                Base Case (Month 12)
+                                Base Case ({scenarioHorizon === 'actual' ? actualMonthLabel : 'Month 12'})
                             </div>
                             <div className="dc-num mt-1 text-2xl font-extrabold text-primary">
-                                {fmtMoney(scenarioRows[11]?.baseBal ?? 0, sym)}
+                                {fmtMoney(scenarioRows[scenarioRows.length - 1]?.baseBal ?? 0, sym)}
                             </div>
                         </div>
                         <div className="rounded-xl border border-rose-300 bg-rose-50/70 p-4">
                             <div className="text-xs font-bold uppercase text-rose-800">
-                                Worst Case (Month 12)
+                                Worst Case ({scenarioHorizon === 'actual' ? actualMonthLabel : 'Month 12'})
                             </div>
                             <div className="dc-num mt-1 text-2xl font-extrabold text-rose-700">
-                                {fmtMoney(scenarioRows[11]?.worstBal ?? 0, sym)}
+                                {fmtMoney(scenarioRows[scenarioRows.length - 1]?.worstBal ?? 0, sym)}
                             </div>
                         </div>
                     </div>

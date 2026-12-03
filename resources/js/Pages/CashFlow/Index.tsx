@@ -175,7 +175,7 @@ export default function CashFlowIndex({
                         </div>
                     </div>
 
-                    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4">
+                    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div className="rounded-[10px] border border-emerald-200 bg-emerald-50/75 p-4">
                             <div className="text-xs font-medium text-muted-foreground">Consolidated Money In</div>
                             <div className="dc-num mt-1 text-xl font-bold text-emerald-700">
@@ -192,16 +192,6 @@ export default function CashFlowIndex({
                             <div className="text-xs font-medium text-muted-foreground">Net Cash Flow</div>
                             <div className="dc-num mt-1 text-xl font-bold text-primary">
                                 {fmtMoney(consolidated.net, sym)}
-                            </div>
-                        </div>
-                        <div className="rounded-[10px] border border-dc-band-line/70 bg-dc-band/45 p-4">
-                            <div className="text-xs font-medium text-dc-band-muted">
-                                Expected Active Drawer Cash
-                            </div>
-                            <div className="dc-num mt-1 text-xl font-bold text-dc-band-fg">
-                                {expectedDrawerCash !== null
-                                    ? fmtMoney(expectedDrawerCash, sym)
-                                    : 'No open shift'}
                             </div>
                         </div>
                     </div>

@@ -41,10 +41,11 @@ export function AddExpenseModal({
     const sym = shopSettings.currency_symbol;
 
     const [selectedCategoryName, setSelectedCategoryName] = useState<string>(
-        categories[0]?.name ?? 'Shift Wages',
+        categories[0]?.name ?? 'Rent',
     );
-    const [isCustomCategory, setIsCustomCategory] = useState<boolean>(false);
+    const [isCustomCategory, setIsCustomCategory] = useState<boolean>(categories.length === 0);
     const [customCategoryName, setCustomCategoryName] = useState<string>('');
+    const [submitError, setSubmitError] = useState<string | null>(null);
     const [amountBasis, setAmountBasis] = useState<'daily' | 'total'>('daily');
     const [amount, setAmount] = useState<string>('');
     const [dateIncurred, setDateIncurred] = useState<string>(
@@ -112,6 +113,7 @@ export function AddExpenseModal({
         if (!canSubmit) return;
 
         setSaving(true);
+        setSubmitError(null);
         router.post(
             '/expenses',
             {
@@ -154,7 +156,12 @@ export function AddExpenseModal({
                     setCustomCategoryName('');
                     setIsCustomCategory(false);
                     setAllocationMode('single_day');
+                    setSubmitError(null);
                     onClose();
+                },
+                onError: (errors) => {
+                    const firstMsg = Object.values(errors)[0];
+                    setSubmitError(typeof firstMsg === 'string' ? firstMsg : 'Could not save expense. Please check all fields.');
                 },
                 onFinish: () => setSaving(false),
             },
@@ -172,7 +179,7 @@ export function AddExpenseModal({
                 if (e.target === e.currentTarget && !saving) onClose();
             }}
         >
-            <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-[10px] border border-border bg-card shadow-xl">
+            <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-[16px] border border-border bg-card shadow-2xl [&_input]:text-base [&_label]:text-sm [&_select]:text-base [&_textarea]:text-base">
                 {/* Header */}
                 <div className="flex items-center justify-between border-b border-border px-6 py-4">
                     <div className="flex items-center gap-3">
@@ -207,6 +214,11 @@ export function AddExpenseModal({
                 {/* Form Body */}
                 <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
                     <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+                        {submitError && (
+                            <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700">
+                                {submitError}
+                            </div>
+                        )}
                         {/* Category */}
                         <div>
                             <div className="mb-1.5 flex items-center justify-between">

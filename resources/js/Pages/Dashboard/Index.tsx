@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/liquikit/button';
+import ProfitCalendar from '@/components/ProfitCalendar';
 import { SegmentedControl } from '@/components/liquikit/segmented-control';
 import AppLayout, { type SharedProps } from '@/Layouts/AppLayout';
 import { resolveTheme } from '@/lib/dresscode-theme';
@@ -233,21 +234,19 @@ export default function DashboardIndex({
                             {period === 'date' ? (
                                 <div className="flex flex-wrap items-end gap-3">
                                     <div>
-                                        <label className="block text-xs font-bold uppercase tracking-wider text-primary">
+                                        <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-primary">
                                             Choose Calendar Date
                                         </label>
-                                        <input
-                                            type="date"
-                                            value={selectedDate}
-                                            onChange={(e) => {
-                                                setSelectedDate(e.target.value);
-                                                navigateDashboard('date', { date: e.target.value });
+                                        <ProfitCalendar
+                                            date={selectedDate}
+                                            onSelect={(value) => {
+                                                setSelectedDate(value);
+                                                navigateDashboard('date', { date: value });
                                             }}
-                                            className="coffee-input mt-1.5 rounded-xl px-4 py-2.5 text-base font-bold text-foreground"
                                         />
                                     </div>
-                                    <p className="pb-2 text-sm text-muted-foreground">
-                                        Pick any single day to review that date’s sales, profit, and operating expenses.
+                                    <p className="pb-1.5 text-sm text-muted-foreground">
+                                        Green dates indicate profit (gain); red dates indicate loss. Pick any day to review its full summary.
                                     </p>
                                 </div>
                             ) : (

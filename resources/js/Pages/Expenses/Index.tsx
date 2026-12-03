@@ -143,16 +143,16 @@ export default function ExpensesIndex({
         <AppLayout>
             <Head title="Operating Expenses" />
 
-            <div className="space-y-5">
+            <div className="space-y-6">
                 {/* Top Header + Add Expense Button */}
-                <div className="coffee-card rounded-[10px] p-5">
+                <div className="coffee-card rounded-[16px] p-6">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <h2 className="dc-h inline-flex items-center gap-2 text-2xl text-foreground">
-                                <Receipt className="size-5 text-primary" />
+                            <h2 className="dc-h inline-flex items-center gap-2.5 text-2xl font-bold text-foreground sm:text-3xl">
+                                <Receipt className="size-6 text-primary" />
                                 Operating Expenses
                             </h2>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="mt-1 text-sm text-muted-foreground">
                                 {periodDescription}
                             </p>
                         </div>
@@ -581,15 +581,15 @@ function SummaryTile({
     return (
         <div
             onClick={onClick}
-            className={`rounded-[10px] border p-3.5 transition ${
+            className={`rounded-[14px] border p-4 transition ${
                 accent === 'amber'
                     ? 'border-dc-band-line/70 bg-dc-band/40'
                     : 'border-border bg-background/70'
             } ${onClick ? 'cursor-pointer hover:border-primary/40 hover:bg-card' : ''}`}
         >
-            <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
-            <div className={`dc-num mt-1 text-lg font-bold ${color}`}>{value}</div>
-            <div className="mt-0.5 text-[11px] text-muted-foreground">{sub}</div>
+            <div className="text-sm font-semibold text-muted-foreground">{label}</div>
+            <div className={`dc-num mt-1.5 text-2xl font-extrabold ${color}`}>{value}</div>
+            <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
         </div>
     );
 }

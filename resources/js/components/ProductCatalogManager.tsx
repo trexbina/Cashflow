@@ -336,10 +336,15 @@ export default function ProductCatalogManager({
     };
 
     const handleMarginChange = (rawMargin: string) => {
-        const margin = Number(rawMargin);
-        if (Number.isNaN(margin) || margin < 0 || margin >= 99.5) return;
+        if (rawMargin.trim() === '') return;
+        const pct = Number(rawMargin);
+        if (Number.isNaN(pct) || pct < 0) return;
         if (activeCogs <= 0) return;
-        const newPrice = Math.round((activeCogs / (1 - margin / 100)) * 100) / 100;
+        // Under 100%: standard gross profit margin formula; 100%+: markup-over-cost formula so any % works
+        const newPrice =
+            pct < 100
+                ? Math.round((activeCogs / (1 - pct / 100)) * 100) / 100
+                : Math.round(activeCogs * (1 + pct / 100) * 100) / 100;
         updateActiveSize((s) => ({ ...s, selling_price: String(newPrice) }));
     };
 
@@ -765,7 +770,7 @@ export default function ProductCatalogManager({
             {dialogOpen && (
                 <ModalPortal>
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/50 p-4 backdrop-blur-sm">
-                    <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-[18px] border border-border bg-card shadow-2xl">
+                    <div className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-[18px] border border-border bg-card shadow-2xl [&_input]:text-base [&_label]:text-sm [&_select]:text-base [&_textarea]:text-base">
                         {/* Dialog Header */}
                         <div className="flex items-center justify-between border-b border-border/70 px-6 py-4">
                             <div className="flex items-center gap-3">
@@ -1161,7 +1166,6 @@ export default function ProductCatalogManager({
                                                     type="number"
                                                     step="0.5"
                                                     min="0"
-                                                    max="99"
                                                     disabled={activeCogs <= 0}
                                                     value={activeMarginPct}
                                                     onChange={(e) =>

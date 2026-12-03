@@ -606,7 +606,7 @@ export default function InventoryItemsManager({
             {dialogOpen && (
                 <ModalPortal>
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/50 p-4 backdrop-blur-sm">
-                    <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-[18px] border border-border bg-card shadow-2xl">
+                    <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[18px] border border-border bg-card shadow-2xl [&_input]:text-base [&_label]:text-sm [&_select]:text-base">
                         {/* Header */}
                         <div className="flex items-center justify-between border-b border-border/70 px-6 py-4">
                             <div className="flex items-center gap-3">
@@ -837,7 +837,7 @@ export default function InventoryItemsManager({
                                                 onChange={(e) => setQtyInsidePack(e.target.value)}
                                                 className="coffee-input dc-num mt-1 w-full rounded-[8px] px-2.5 py-2 text-xs"
                                             />
-                                            <div className="mt-1 text-[10px] text-muted-foreground">
+                                            <div className="mt-1.5 text-xs font-medium text-muted-foreground">
                                                 e.g. 1 (bulk) or 10 pcs/sachets
                                             </div>
                                         </div>
@@ -858,7 +858,7 @@ export default function InventoryItemsManager({
                                             onChange={(e) => setConversionFactor(e.target.value)}
                                             className="coffee-input dc-num mt-1 w-full rounded-[8px] px-2.5 py-2 text-xs"
                                         />
-                                        <div className="mt-1 text-[10px] text-muted-foreground">
+                                        <div className="mt-1.5 text-xs font-semibold text-foreground/80">
                                             {usesMultiItemPack
                                                 ? `Total: ${convNum.toLocaleString()} ${recipeUnit} / ${purchaseUnit}`
                                                 : `1 ${purchaseUnit} = ${convNum.toLocaleString()} ${recipeUnit}`}
@@ -867,7 +867,7 @@ export default function InventoryItemsManager({
                                 </div>
 
                                 {/* Live Pack Breakdown Banner */}
-                                <div className="mt-3 rounded-[8px] border border-primary/20 bg-primary/5 px-3 py-2 text-[11px] text-foreground">
+                                <div className="mt-3 rounded-[10px] border border-primary/25 bg-primary/8 px-3.5 py-2.5 text-sm font-medium text-foreground">
                                     <span className="font-semibold text-primary">Conversion: </span>
                                     {usesMultiItemPack && qtyInsideNum > 1 ? (
                                         <>
@@ -902,8 +902,8 @@ export default function InventoryItemsManager({
                                             onChange={(e) => setCostPerPack(e.target.value)}
                                             className="coffee-input dc-num mt-1 w-full rounded-[8px] px-2.5 py-2 text-xs font-bold text-primary"
                                         />
-                                        <div className="mt-1 text-[10px] text-muted-foreground">
-                                            Auto cost: <strong>{fmtMoney(unitCostPreview, sym)}</strong> /{' '}
+                                        <div className="mt-1.5 text-xs font-semibold text-foreground/80">
+                                            Auto cost: <strong className="text-primary">{fmtMoney(unitCostPreview, sym)}</strong> /{' '}
                                             {recipeUnit}
                                         </div>
                                     </div>
@@ -922,7 +922,7 @@ export default function InventoryItemsManager({
                                             onChange={(e) => setInitialPacks(e.target.value)}
                                             className="coffee-input dc-num mt-1 w-full rounded-[8px] px-2.5 py-2 text-xs"
                                         />
-                                        <div className="mt-1 text-[10px] text-muted-foreground">
+                                        <div className="mt-1.5 text-xs font-semibold text-foreground/80">
                                             {packsNum > 0
                                                 ? `+${totalAddedRecipeQty.toLocaleString()} ${recipeUnit} total`
                                                 : 'Enter packs to add stock'}
@@ -941,7 +941,7 @@ export default function InventoryItemsManager({
                                             onChange={(e) => setLowStockThreshold(e.target.value)}
                                             className="coffee-input dc-num mt-1 w-full rounded-[8px] px-2.5 py-2 text-xs"
                                         />
-                                        <div className="mt-1 text-[10px] text-muted-foreground">
+                                        <div className="mt-1.5 text-xs font-semibold text-foreground/80">
                                             ≈ {(Number(lowStockThreshold || 0) / convNum).toFixed(1)}{' '}
                                             {purchaseUnit}
                                         </div>

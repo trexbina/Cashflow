@@ -585,7 +585,7 @@ export default function BudgetsIndex({ budget, expenseCategories, previousMonth 
                     if (!open && !saving) setModalOpen(false);
                 }}
             >
-                <Dialog.Popup closeButton className="w-full max-w-md">
+                <Dialog.Popup closeButton className="w-full max-w-xl [&_input]:text-base [&_label]:text-sm [&_select]:text-base">
                     <form onSubmit={handleSubmit}>
                         <Dialog.Title className="!m-0 text-lg font-bold text-foreground">
                             {editingItem
@@ -731,7 +731,7 @@ export default function BudgetsIndex({ budget, expenseCategories, previousMonth 
                     if (!open) setConfirmDelete(null);
                 }}
             >
-                <Dialog.Popup closeButton className="w-full max-w-md">
+                <Dialog.Popup closeButton className="w-full max-w-xl [&_input]:text-base [&_label]:text-sm [&_select]:text-base">
                     <div className="flex items-start gap-3 pr-6">
                         <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
                             <AlertTriangle className="size-5" />

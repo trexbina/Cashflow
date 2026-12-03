@@ -1,4 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import { ArrowUpRight, Coffee, Lock, ShoppingBag, TrendingUp, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/liquikit/button';
@@ -247,12 +248,22 @@ export default function AnalyticsIndex({
                 {/* Middle Row: Sales Analytics Spline Chart + Trending Coffee */}
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                     <div className="coffee-card rounded-[10px] p-5 lg:col-span-8">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <h3 className="dc-h text-xl text-foreground">Sales Analytics</h3>
-                                <p className="text-xs text-muted-foreground">
-                                    Period: {summary.from_date} to {summary.to_date}
-                                </p>
+                        <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                                <div className="size-12 shrink-0 overflow-hidden">
+                                    <DotLottieReact
+                                        src="/lottie/timelinelottie.lottie"
+                                        loop={false}
+                                        autoplay
+                                        className="size-full"
+                                    />
+                                </div>
+                                <div>
+                                    <h3 className="dc-h text-xl text-foreground">Sales Analytics</h3>
+                                    <p className="text-xs text-muted-foreground">
+                                        Period: {summary.from_date} to {summary.to_date}
+                                    </p>
+                                </div>
                             </div>
                             <Link
                                 href="/history"
@@ -263,7 +274,11 @@ export default function AnalyticsIndex({
                         </div>
 
                         <div className="mt-4">
-                            <CoffeeSplineChart points={chartPoints} symbol={sym} chartTheme={theme.chart} />
+                            <CoffeeSplineChart
+                                points={chartPoints}
+                                symbol={sym}
+                                chartTheme={theme.chart}
+                            />
                         </div>
                     </div>
 

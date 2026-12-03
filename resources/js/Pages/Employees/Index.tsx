@@ -967,7 +967,7 @@ export default function EmployeesIndex({
                     if (!open && !submitting) setFormOpen(false);
                 }}
             >
-                <Dialog.Popup closeButton className="w-full max-w-lg">
+                <Dialog.Popup closeButton className="w-full max-w-2xl [&_input]:text-base [&_label]:text-sm [&_select]:text-base">
                     <form onSubmit={handleSubmitEmployee}>
                         <Dialog.Title className="!m-0 text-lg font-bold text-foreground">
                             {editingEmployee ? `Edit Employee — ${editingEmployee.name}` : 'Add New Employee / User'}

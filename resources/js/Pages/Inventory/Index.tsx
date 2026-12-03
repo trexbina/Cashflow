@@ -244,18 +244,18 @@ export default function InventoryIndex({
 
                 {/* SUBMENU 1: RECEIVE STOCK */}
                 {activeTab === 'receive' && (
-                    <div className="space-y-5">
+                    <div className="space-y-6">
                         {isOwner ? (
-                            <div className="coffee-card rounded-[10px] p-5">
-                                <h2 className="dc-h inline-flex items-center gap-2 text-2xl text-foreground">
-                                    <PackagePlus className="size-5 text-primary" />
+                            <div className="coffee-card rounded-[16px] p-6 [&_input]:py-2.5 [&_input]:text-base [&_label]:text-sm [&_select]:py-2.5 [&_select]:text-base">
+                                <h2 className="dc-h inline-flex items-center gap-2.5 text-2xl font-bold text-foreground sm:text-3xl">
+                                    <PackagePlus className="size-6 text-primary" />
                                     Receive Stock (Weighted Average Costing)
                                 </h2>
-                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                <p className="mt-1 text-sm text-muted-foreground">
                                     Stock purchases increase inventory & cash flow when paid, and stay separate from operating expenses.
                                 </p>
 
-                                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                                     <div>
                                         <label className="text-xs font-medium text-foreground">
                                             Ingredient / Packaging
@@ -457,9 +457,9 @@ export default function InventoryIndex({
                             </div>
                         )}
 
-                        <div className="coffee-card rounded-[10px] p-5">
-                            <h3 className="dc-h text-xl text-foreground">Recent Stock Receipts</h3>
-                            <div className="mt-3 space-y-2 text-xs">
+                        <div className="coffee-card rounded-[16px] p-6">
+                            <h3 className="dc-h text-2xl font-bold text-foreground">Recent Stock Receipts</h3>
+                            <div className="mt-4 space-y-2.5 text-sm">
                                 {recentReceipts.length === 0 ? (
                                     <p className="text-muted-foreground">No stock receipts recorded yet.</p>
                                 ) : (
@@ -507,16 +507,16 @@ export default function InventoryIndex({
 
                 {/* SUBMENU 5: WASTE & STOCK COUNT */}
                 {activeTab === 'waste' && (
-                    <div className="coffee-card rounded-[10px] p-5">
-                        <h2 className="dc-h inline-flex items-center gap-2 text-2xl text-foreground">
-                            <ClipboardList className="size-5 text-primary" />
+                    <div className="coffee-card rounded-[16px] p-6 [&_input]:py-2.5 [&_input]:text-base [&_select]:py-2.5 [&_select]:text-base">
+                        <h2 className="dc-h inline-flex items-center gap-2.5 text-2xl font-bold text-foreground sm:text-3xl">
+                            <ClipboardList className="size-6 text-primary" />
                             Record Waste or Physical Stock Count
                         </h2>
-                        <div className="mt-4 max-w-xl space-y-4">
+                        <div className="mt-5 max-w-4xl space-y-5">
                             <select
                                 value={actionItemId}
                                 onChange={(e) => setActionItemId(Number(e.target.value))}
-                                className="coffee-input w-full rounded-[6px] px-3 py-2 text-xs"
+                                className="coffee-input w-full rounded-[10px] px-4 py-2.5 text-base font-medium"
                             >
                                 {inventoryItems.map((i) => (
                                     <option key={i.id} value={i.id}>
@@ -525,9 +525,9 @@ export default function InventoryIndex({
                                 ))}
                             </select>
 
-                            <div className="rounded-[10px] border border-border bg-background/70 p-4">
-                                <div className="text-xs font-bold text-destructive">Record Waste</div>
-                                <div className="mt-2 flex flex-wrap gap-2">
+                            <div className="rounded-[14px] border border-border bg-background/70 p-5">
+                                <div className="text-base font-bold text-destructive">Record Waste</div>
+                                <div className="mt-3 flex flex-wrap gap-3">
                                     <input
                                         type="number"
                                         step="0.01"

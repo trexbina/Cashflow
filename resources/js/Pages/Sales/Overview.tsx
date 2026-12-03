@@ -362,18 +362,16 @@ export default function SalesOverview({
                         {view === 'day' && (
                             <div className="flex flex-wrap items-end gap-3">
                                 <div>
-                                    <label className="block text-xs font-bold uppercase tracking-wider text-primary">
+                                    <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-primary">
                                         Choose Calendar Date
                                     </label>
-                                    <input
-                                        type="date"
-                                        value={date}
-                                        onChange={(e) => {
-                                            setDate(e.target.value);
+                                    <ProfitCalendar
+                                        date={date}
+                                        onSelect={(value) => {
+                                            setDate(value);
                                             setShowDatePicker(true);
-                                            navigate('day', { date: e.target.value });
+                                            navigate('day', { date: value });
                                         }}
-                                        className="coffee-input mt-1.5 rounded-xl px-4 py-2.5 text-base font-bold text-foreground"
                                     />
                                 </div>
                                 {date !== today && (
@@ -389,8 +387,8 @@ export default function SalesOverview({
                                         Jump to Today
                                     </button>
                                 )}
-                                <p className="pb-2 text-sm text-muted-foreground">
-                                    Pick any single day to review that date’s sales, products sold, and operating expenses.
+                                <p className="pb-1.5 text-sm text-muted-foreground">
+                                    Green dates indicate profit (gain); red dates indicate loss. Pick any day to review sales and expenses.
                                 </p>
                             </div>
                         )}
