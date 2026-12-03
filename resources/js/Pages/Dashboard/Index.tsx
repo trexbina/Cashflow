@@ -1,3 +1,4 @@
+import SalesForecast, { type SalesForecastData } from '@/components/SalesForecast';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import {
@@ -11,7 +12,6 @@ import {
     PackagePlus,
     Receipt,
     ShoppingBag,
-    Sparkles,
     Target,
     TrendingDown,
     TrendingUp,
@@ -90,12 +90,8 @@ interface Props {
         orders: number;
         is_today: boolean;
     }>;
-    forecast: {
-        daily_average: number;
-        next_7_days_estimate: number;
-        active_days_count: number;
-        seven_day_total: number;
-    };
+    forecast: SalesForecastData | null;
+    sevenDayTotal: number;
     recentSales: Array<{
         id: number;
         receipt_number: string;
@@ -146,6 +142,7 @@ export default function DashboardIndex({
     staff,
     last7Days,
     forecast,
+    sevenDayTotal,
     recentSales,
     monthlyBudget,
     unpaidExpenses,
@@ -671,7 +668,7 @@ export default function DashboardIndex({
                                     Last 7 Days Sales Trend
                                 </h2>
                                 <p className="mt-0.5 text-sm text-muted-foreground">
-                                    Daily sales performance at a glance (Total: <strong>{fmtMoney(forecast.seven_day_total, sym)}</strong>)
+                                    Daily sales performance at a glance (Total: <strong>{fmtMoney(sevenDayTotal, sym)}</strong>)
                                 </p>
                             </div>
                             <Link
@@ -728,50 +725,7 @@ export default function DashboardIndex({
                         </div>
                     </div>
 
-                    {/* Right: Predictive Sales Estimate Card */}
-                    <div className="coffee-card flex flex-col justify-between rounded-[24px] border border-primary/25 bg-gradient-to-br from-primary/10 via-white/80 to-white/60 p-6 lg:col-span-4">
-                        <div>
-                            <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1 text-xs font-bold text-primary">
-                                <Sparkles className="size-3.5" />
-                                Sales Forecast
-                            </div>
-                            <h3 className="mt-3 text-xl font-bold text-foreground">
-                                Estimated Next 7 Days
-                            </h3>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                Simple moving-average projection based on your recent active sales days.
-                            </p>
-
-                            <div className="dc-num mt-5 text-4xl font-extrabold text-primary">
-                                {fmtMoney(forecast.next_7_days_estimate, sym)}
-                            </div>
-
-                            <div className="mt-4 space-y-2 rounded-2xl border border-border/70 bg-white/75 p-4 text-sm">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-muted-foreground">Avg. Daily Sales</span>
-                                    <strong className="dc-num text-foreground">
-                                        {fmtMoney(forecast.daily_average, sym)}
-                                    </strong>
-                                </div>
-                                <div className="flex items-center justify-between">
-                                    <span className="text-muted-foreground">Active Days Used</span>
-                                    <strong className="dc-num text-foreground">
-                                        {forecast.active_days_count} of 7 days
-                                    </strong>
-                                </div>
-                                <div className="flex items-center justify-between">
-                                    <span className="text-muted-foreground">Period Profit Goal</span>
-                                    <strong className="dc-num text-foreground">
-                                        {fmtMoney(summary.profit_goal, sym)}
-                                    </strong>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="mt-4 text-xs text-muted-foreground">
-                            Record more daily sales in POS to automatically improve forecast accuracy.
-                        </div>
-                    </div>
+                    <SalesForecast forecast={forecast} symbol={sym} />
                 </div>
 
                 {/* 4. Three-Column Operations Overview: Top Products, Inventory Health, Recent Sales & Staff */}

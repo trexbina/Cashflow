@@ -16,6 +16,47 @@ use Illuminate\Support\Collection;
 
 class AnalyticsService
 {
+    /**
+     * @return array{weeks: int, total: float, previous_week: float, days: list<array{date: string, label: string, estimate: float}>}|null
+     */
+    public function salesForecast(): ?array
+    {
+        $today = Carbon::today();
+        $sales = Sale::where('status', '!=', 'voided')->where('business_date', '<', $today->toDateString());
+        $firstSale = (clone $sales)->min('business_date');
+        $weeks = $firstSale ? min(4, intdiv((int) Carbon::parse($firstSale)->startOfDay()->diffInDays($today), 7)) : 0;
+        if ($weeks < 2) {
+            return null;
+        }
+
+        $start = $today->copy()->subWeeks($weeks)->toDateString();
+        $dailySales = $sales->where('business_date', '>=', $start)
+            ->selectRaw('DATE(business_date) as day, SUM(gross_sales - discount_amount) as amount')
+            ->groupByRaw('DATE(business_date)')->toBase()->pluck('amount', 'day');
+        $dailyRefunds = Refund::whereRelation('sale', 'status', '!=', 'voided')
+            ->where('business_date', '>=', $start)->where('business_date', '<', $today->toDateString())
+            ->selectRaw('DATE(business_date) as day, SUM(amount) as amount')
+            ->groupByRaw('DATE(business_date)')->toBase()->pluck('amount', 'day');
+
+        $days = [];
+        $previousWeek = 0.0;
+        for ($offset = 0; $offset < 7; $offset++) {
+            $date = $today->copy()->addDays($offset);
+            $weekdayTotal = 0.0;
+            for ($week = 1; $week <= $weeks; $week++) {
+                $day = $date->copy()->subWeeks($week)->toDateString();
+                $actual = (float) $dailySales->get($day, 0) - (float) $dailyRefunds->get($day, 0);
+                $weekdayTotal += $actual;
+                if ($week === 1) {
+                    $previousWeek += $actual;
+                }
+            }
+            $days[] = ['date' => $date->toDateString(), 'label' => $date->format('D, M j'), 'estimate' => round($weekdayTotal / $weeks, 2)];
+        }
+
+        return ['weeks' => $weeks, 'total' => round(array_sum(array_column($days, 'estimate')), 2), 'previous_week' => round($previousWeek, 2), 'days' => $days];
+    }
+
     private function profitTarget(ShopSetting $settings, Carbon $start, Carbon $end, float $expenses): float
     {
         $fixed = $settings->profit_goal_amount * $this->goalUnits($settings->profit_goal_period ?? 'monthly', $start, $end);

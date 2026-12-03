@@ -105,7 +105,6 @@ class DashboardController extends Controller
             ->keyBy(fn ($r) => Carbon::parse($r->business_date)->toDateString());
 
         $last7Days = [];
-        $activeSalesDays = 0;
         $sevenDayTotal = 0.0;
 
         for ($i = 0; $i < 7; $i++) {
@@ -114,9 +113,6 @@ class DashboardController extends Controller
             $row = $dailyRows->get($dStr);
             $daySales = round((float) ($row->net_sales ?? 0), 2);
             $dayOrders = (int) ($row->orders ?? 0);
-            if ($daySales > 0) {
-                $activeSalesDays++;
-            }
             $sevenDayTotal += $daySales;
             $last7Days[] = [
                 'date' => $dStr,
@@ -127,9 +123,6 @@ class DashboardController extends Controller
                 'is_today' => $dStr === $todayStr,
             ];
         }
-
-        $dailyAverage = $activeSalesDays > 0 ? round($sevenDayTotal / $activeSalesDays, 2) : 0.0;
-        $next7DaysEstimate = round($dailyAverage * 7, 2);
 
         $recentSales = Sale::query()
             ->where('status', '!=', 'voided')
@@ -208,12 +201,8 @@ class DashboardController extends Controller
                 'active' => $activeUsers,
             ],
             'last7Days' => $last7Days,
-            'forecast' => [
-                'daily_average' => $dailyAverage,
-                'next_7_days_estimate' => $next7DaysEstimate,
-                'active_days_count' => $activeSalesDays,
-                'seven_day_total' => round($sevenDayTotal, 2),
-            ],
+            'sevenDayTotal' => round($sevenDayTotal, 2),
+            'forecast' => $this->analytics->salesForecast(),
             'recentSales' => $recentSales,
             'monthlyBudget' => $monthlyBudget,
             'unpaidExpenses' => $unpaidExpenses,

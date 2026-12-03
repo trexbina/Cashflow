@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Shift;
 use App\Models\InventoryItem;
-use Illuminate\Http\JsonResponse;
+use App\Models\Shift;
 use App\Services\AnalyticsService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -65,6 +65,7 @@ class AnalyticsController extends Controller
             : null;
 
         return Inertia::render('Analytics/Index', [
+            'forecast' => $user->isOwner() ? $this->analytics->salesForecast() : null,
             'canViewFinancials' => $user->isOwner(),
             'period' => $period,
             'summary' => $user->isOwner() ? $summary : null,

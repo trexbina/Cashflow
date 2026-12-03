@@ -1,3 +1,4 @@
+import SalesForecast, { type SalesForecastData } from '@/components/SalesForecast';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import { ArrowUpRight, Coffee, Lock, ShoppingBag, TrendingUp, Wallet } from 'lucide-react';
@@ -57,6 +58,7 @@ interface Summary {
 }
 
 interface Props {
+    forecast: SalesForecastData | null;
     canViewFinancials: boolean;
     period: string;
     summary: Summary | null;
@@ -74,6 +76,7 @@ interface Props {
 }
 
 export default function AnalyticsIndex({
+    forecast,
     canViewFinancials,
     period,
     summary,
@@ -327,6 +330,8 @@ export default function AnalyticsIndex({
                         </div>
                     </div>
                 </div>
+
+                <SalesForecast forecast={forecast} symbol={sym} detailed />
 
                 {/* Shift Reconciliation (when period === 'shift') */}
                 {shiftReport && (
