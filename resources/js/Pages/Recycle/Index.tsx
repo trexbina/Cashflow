@@ -38,6 +38,8 @@ export default function RecycleIndex({ deletedSales }: Props) {
     const isOwner = auth.user?.is_owner ?? false;
 
     const [confirmPermanent, setConfirmPermanent] = useState<DeletedSale | null>(null);
+    const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+    const [deletingAll, setDeletingAll] = useState(false);
 
     const handleRestore = (sale: DeletedSale) => {
         router.post(`/recycle/sales/${sale.id}/restore`, {}, { preserveScroll: true });
@@ -48,6 +50,16 @@ export default function RecycleIndex({ deletedSales }: Props) {
         router.delete(`/recycle/sales/${confirmPermanent.id}/force`, {
             preserveScroll: true,
             onSuccess: () => setConfirmPermanent(null),
+        });
+    };
+
+    const handleDeleteAll = () => {
+        if (deletingAll) return;
+        setDeletingAll(true);
+        router.delete('/recycle/sales/force-all', {
+            preserveScroll: true,
+            onSuccess: () => setConfirmDeleteAll(false),
+            onFinish: () => setDeletingAll(false),
         });
     };
 
@@ -67,9 +79,24 @@ export default function RecycleIndex({ deletedSales }: Props) {
                                 Sales cleared or deleted by mistake are safely held here. Restore them anytime to bring back their sales totals and cash movements.
                             </p>
                         </div>
-                        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-                            {deletedSales.length} deleted sale{deletedSales.length === 1 ? '' : 's'}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                                {deletedSales.length} deleted sale{deletedSales.length === 1 ? '' : 's'}
+                            </span>
+                            {isOwner && deletedSales.length > 0 && (
+                                <Button
+                                    variant="prominent"
+                                    tint="#dc2626"
+                                    size="small"
+                                    onClick={() => setConfirmDeleteAll(true)}
+                                >
+                                    <span className="inline-flex items-center gap-1.5 text-xs">
+                                        <Trash2 className="size-3.5" />
+                                        Delete All
+                                    </span>
+                                </Button>
+                            )}
+                        </div>
                     </div>
 
                     <div className="mt-4 space-y-3">
@@ -183,6 +210,44 @@ export default function RecycleIndex({ deletedSales }: Props) {
                             onClick={handlePermanentDelete}
                         >
                             Delete Permanently
+                        </Button>
+                    </div>
+                </Dialog.Popup>
+            </Dialog.Root>
+            <Dialog.Root
+                open={confirmDeleteAll}
+                onOpenChange={(open) => {
+                    if (!open && !deletingAll) setConfirmDeleteAll(false);
+                }}
+            >
+                <Dialog.Popup closeButton className="w-full max-w-md">
+                    <div className="flex items-start gap-3 pr-6">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
+                            <AlertTriangle className="size-5" />
+                        </div>
+                        <div>
+                            <Dialog.Title className="!m-0 text-base font-bold text-foreground">
+                                Permanently Delete All Sales?
+                            </Dialog.Title>
+                            <Dialog.Description className="!mt-1 text-xs text-muted-foreground">
+                                This will permanently empty the Recycle Bin and remove all{' '}
+                                <strong>{deletedSales.length}</strong> deleted sale
+                                {deletedSales.length === 1 ? '' : 's'}. This action cannot be undone.
+                            </Dialog.Description>
+                        </div>
+                    </div>
+                    <div className="mt-5 flex justify-end gap-2">
+                        <Dialog.Close variant="glass" size="small" disabled={deletingAll}>
+                            Cancel
+                        </Dialog.Close>
+                        <Button
+                            variant="prominent"
+                            tint="#dc2626"
+                            size="small"
+                            disabled={deletingAll}
+                            onClick={handleDeleteAll}
+                        >
+                            {deletingAll ? 'Deleting...' : 'Delete All Permanently'}
                         </Button>
                     </div>
                 </Dialog.Popup>

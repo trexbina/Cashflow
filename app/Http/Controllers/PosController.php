@@ -44,6 +44,7 @@ class PosController extends Controller
                     'name' => $p->name,
                     'category' => $p->category,
                     'color_tag' => $p->color_tag,
+                    'image_url' => $p->image_url,
                     'sizes' => $p->sizes
                         ->sortBy(fn ($s) => match (strtolower($s->size_name)) {
                             'small' => 1,
@@ -52,16 +53,16 @@ class PosController extends Controller
                             default => 4,
                         })
                         ->map(function ($s) {
-                        $cost = $s->computeRecipeCost();
+                            $cost = $s->computeRecipeCost();
 
-                        return [
-                            'id' => $s->id,
-                            'size_name' => $s->size_name,
-                            'selling_price' => (float) $s->selling_price,
-                            'recipe_cost' => round($cost['cost'], 2),
-                            'has_missing_cost' => $cost['has_missing_cost'],
-                        ];
-                    })->values(),
+                            return [
+                                'id' => $s->id,
+                                'size_name' => $s->size_name,
+                                'selling_price' => (float) $s->selling_price,
+                                'recipe_cost' => round($cost['cost'], 2),
+                                'has_missing_cost' => $cost['has_missing_cost'],
+                            ];
+                        })->values(),
                 ];
             });
 
@@ -98,16 +99,17 @@ class PosController extends Controller
         ]);
     }
 
-    public function calendar(Request $request): \Illuminate\Http\JsonResponse
+    public function calendar(Request $request): JsonResponse
     {
-        $month = $request->validate(['month' => ['required','date_format:Y-m']])['month'];
+        $month = $request->validate(['month' => ['required', 'date_format:Y-m']])['month'];
         $start = Carbon::createFromFormat('!Y-m', $month);
         $summary = $this->analytics->periodSummary($start->toDateString(), $start->copy()->endOfMonth()->toDateString(), withExpenseDays: true);
         $profits = array_map(fn ($expense) => -$expense, $summary['expense_days']);
         foreach ($summary['daily_breakdown'] as $day) {
             $profits[$day['date']] = round(($profits[$day['date']] ?? 0) + $day['gross_profit'], 2);
         }
-        return response()->json((object)$profits);
+
+        return response()->json((object) $profits);
     }
 
     public function overview(Request $request): Response
@@ -483,7 +485,7 @@ class PosController extends Controller
             ? 'shortage of '.number_format(abs($variance), 2)
             : ($variance > 0 ? 'overage of '.number_format($variance, 2) : 'exact match');
 
-        return back()->with('success', "Closed {$shift->shift_label}. Expected ".number_format($expected, 2).", counted ".number_format($actual, 2)." ({$varianceLabel}).");
+        return back()->with('success', "Closed {$shift->shift_label}. Expected ".number_format($expected, 2).', counted '.number_format($actual, 2)." ({$varianceLabel}).");
     }
 
     public function switchUser(Request $request): RedirectResponse

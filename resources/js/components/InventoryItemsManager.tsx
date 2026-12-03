@@ -212,6 +212,7 @@ export default function InventoryItemsManager({
     const [kind, setKind] = useState<'ingredient' | 'packaging' | 'finished_good'>('ingredient');
     const [purchaseUnit, setPurchaseUnit] = useState('pack');
     const [recipeUnit, setRecipeUnit] = useState('ml');
+    const [qtyInsidePack, setQtyInsidePack] = useState('1');
     const [conversionFactor, setConversionFactor] = useState('1000');
     const [costPerPack, setCostPerPack] = useState('100');
     const [initialPacks, setInitialPacks] = useState('1');
@@ -247,6 +248,7 @@ export default function InventoryItemsManager({
         setKind('ingredient');
         setPurchaseUnit('pack');
         setRecipeUnit('ml');
+        setQtyInsidePack('1');
         setConversionFactor('1000');
         setCostPerPack('100');
         setInitialPacks('1');
@@ -266,6 +268,7 @@ export default function InventoryItemsManager({
         setKind(item.kind);
         setPurchaseUnit(item.purchase_unit);
         setRecipeUnit(item.recipe_unit);
+        setQtyInsidePack('1');
         setConversionFactor(String(item.conversion_factor));
         const computedPackCost =
             item.cost_per_pack ??
@@ -290,9 +293,14 @@ export default function InventoryItemsManager({
         reader.readAsDataURL(file);
     };
 
-    const convNum = Math.max(0.0001, Number(conversionFactor || 1));
+    const usesMultiItemPack =
+        ['pack', 'box', 'bag'].includes(purchaseUnit) && recipeUnit !== 'pcs';
+    const qtyInsideNum = usesMultiItemPack ? Math.max(1, Number(qtyInsidePack || 1)) : 1;
+    const amountPerUnitNum = Math.max(0.0001, Number(conversionFactor || 1));
+    const convNum = Math.round(qtyInsideNum * amountPerUnitNum * 10000) / 10000;
     const packCostNum = Math.max(0, Number(costPerPack || 0));
     const unitCostPreview = packCostNum / convNum;
+    const costPerInsideItem = qtyInsideNum > 0 ? packCostNum / qtyInsideNum : packCostNum;
     const packsNum = Math.max(0, Number(initialPacks || 0));
     const totalAddedRecipeQty = Math.round(packsNum * convNum * 100) / 100;
 
@@ -767,14 +775,30 @@ export default function InventoryItemsManager({
                                 <div className="text-xs font-bold text-foreground">
                                     Pack Conversion & Cost Setup
                                 </div>
-                                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <div
+                                    className={`mt-3 grid grid-cols-1 gap-3 ${
+                                        usesMultiItemPack ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'
+                                    }`}
+                                >
                                     <div>
                                         <label className="text-[11px] font-semibold text-muted-foreground">
                                             Purchase Pack Unit
                                         </label>
                                         <select
                                             value={purchaseUnit}
-                                            onChange={(e) => setPurchaseUnit(e.target.value)}
+                                            onChange={(e) => {
+                                                const next = e.target.value;
+                                                setPurchaseUnit(next);
+                                                if (next === 'kg') {
+                                                    setRecipeUnit('g');
+                                                    setQtyInsidePack('1');
+                                                    setConversionFactor('1000');
+                                                } else if (next === 'L') {
+                                                    setRecipeUnit('ml');
+                                                    setQtyInsidePack('1');
+                                                    setConversionFactor('1000');
+                                                }
+                                            }}
                                             className="coffee-input mt-1 w-full rounded-[8px] px-2.5 py-2 text-xs"
                                         >
                                             <option value="pack">pack</option>
@@ -800,9 +824,31 @@ export default function InventoryItemsManager({
                                             <option value="pcs">pcs (pieces)</option>
                                         </select>
                                     </div>
+                                    {usesMultiItemPack && (
+                                        <div>
+                                            <label className="text-[11px] font-semibold text-muted-foreground">
+                                                Qty Inside 1 {purchaseUnit}
+                                            </label>
+                                            <input
+                                                type="number"
+                                                step="1"
+                                                min="1"
+                                                value={qtyInsidePack}
+                                                onChange={(e) => setQtyInsidePack(e.target.value)}
+                                                className="coffee-input dc-num mt-1 w-full rounded-[8px] px-2.5 py-2 text-xs"
+                                            />
+                                            <div className="mt-1 text-[10px] text-muted-foreground">
+                                                e.g. 1 (bulk) or 10 pcs/sachets
+                                            </div>
+                                        </div>
+                                    )}
                                     <div>
                                         <label className="text-[11px] font-semibold text-muted-foreground">
-                                            Content per 1 {purchaseUnit} ({recipeUnit})
+                                            {usesMultiItemPack
+                                                ? qtyInsideNum > 1
+                                                    ? `${recipeUnit === 'g' ? 'Grams' : 'Volume'} per Item (${recipeUnit})`
+                                                    : `${recipeUnit === 'g' ? 'Grams' : 'Volume'} per 1 ${purchaseUnit} (${recipeUnit})`
+                                                : `Content per 1 ${purchaseUnit} (${recipeUnit})`}
                                         </label>
                                         <input
                                             type="number"
@@ -812,7 +858,35 @@ export default function InventoryItemsManager({
                                             onChange={(e) => setConversionFactor(e.target.value)}
                                             className="coffee-input dc-num mt-1 w-full rounded-[8px] px-2.5 py-2 text-xs"
                                         />
+                                        <div className="mt-1 text-[10px] text-muted-foreground">
+                                            {usesMultiItemPack
+                                                ? `Total: ${convNum.toLocaleString()} ${recipeUnit} / ${purchaseUnit}`
+                                                : `1 ${purchaseUnit} = ${convNum.toLocaleString()} ${recipeUnit}`}
+                                        </div>
                                     </div>
+                                </div>
+
+                                {/* Live Pack Breakdown Banner */}
+                                <div className="mt-3 rounded-[8px] border border-primary/20 bg-primary/5 px-3 py-2 text-[11px] text-foreground">
+                                    <span className="font-semibold text-primary">Conversion: </span>
+                                    {usesMultiItemPack && qtyInsideNum > 1 ? (
+                                        <>
+                                            1 {purchaseUnit} = <strong>{qtyInsideNum}</strong> items ×{' '}
+                                            <strong>{amountPerUnitNum.toLocaleString()} {recipeUnit}</strong> ={' '}
+                                            <strong>{convNum.toLocaleString()} {recipeUnit}</strong> total
+                                            {' · '}
+                                            <strong>{fmtMoney(costPerInsideItem, sym)}</strong> / item
+                                            {' · '}
+                                            <strong>{fmtMoney(unitCostPreview, sym)}</strong> / {recipeUnit}
+                                        </>
+                                    ) : (
+                                        <>
+                                            1 {purchaseUnit} = <strong>{convNum.toLocaleString()} {recipeUnit}</strong>
+                                            {' · '}
+                                            <strong>{fmtMoney(packCostNum, sym)}</strong> / {purchaseUnit} ={' '}
+                                            <strong>{fmtMoney(unitCostPreview, sym)}</strong> / {recipeUnit}
+                                        </>
+                                    )}
                                 </div>
 
                                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">

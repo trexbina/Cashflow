@@ -2,18 +2,22 @@ import { Link, router, usePage } from '@inertiajs/react';
 import {
     BarChart3,
     Coffee,
+    LayoutDashboard,
     PackagePlus,
     PanelLeftClose,
     PanelLeftOpen,
     Receipt,
     Search,
     Shield,
+    ShieldCheck,
     ShoppingBag,
     Trash2,
     User as UserIcon,
+    UserPlus,
     UtensilsCrossed,
     Wallet,
     LogOut,
+    Activity,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -24,6 +28,7 @@ import { Clock as AnimatedClock } from '@/components/animate-ui/icons/clock';
 import { AnimateIcon } from '@/components/animate-ui/icons/icon';
 import { Layers as AnimatedLayers } from '@/components/animate-ui/icons/layers';
 import { Settings as AnimatedSettings } from '@/components/animate-ui/icons/settings';
+import { Users as AnimatedUsers } from '@/components/animate-ui/icons/users';
 import { Button } from '@/components/liquikit/button';
 import { GlassScope, GlassThemeProvider } from '@/components/liquikit/glass';
 import {
@@ -42,8 +47,11 @@ export interface SharedProps {
             id: number;
             name: string;
             email: string;
-            role: 'owner' | 'cashier';
+            role: 'owner' | 'cashier' | 'superadmin';
+            position?: string | null;
+            is_active?: boolean;
             is_owner: boolean;
+            permissions?: Record<string, boolean>;
         } | null;
     };
     users: Array<{ id: number; name: string; role: 'owner' | 'cashier' }>;
@@ -183,11 +191,47 @@ const FINANCE_SUBMENUS = [
     },
 ];
 
+const EMPLOYEES_SUBMENUS = [
+    {
+        tab: 'directory',
+        label: 'Employees & Accounts',
+        renderIcon: () => (
+            <SpringIcon>
+                <UserPlus className="size-4 text-muted-foreground" />
+            </SpringIcon>
+        ),
+    },
+    {
+        tab: 'restrictions',
+        label: 'Roles & Restrictions',
+        renderIcon: () => (
+            <SpringIcon>
+                <ShieldCheck className="size-4 text-muted-foreground" />
+            </SpringIcon>
+        ),
+    },
+    {
+        tab: 'sales',
+        label: 'Employee Sales History',
+        renderIcon: () => <AnimatedClock size={16} className="shrink-0 text-muted-foreground" />,
+    },
+    {
+        tab: 'activity',
+        label: 'Activity & Audit Log',
+        renderIcon: () => (
+            <SpringIcon>
+                <Activity className="size-4 text-muted-foreground" />
+            </SpringIcon>
+        ),
+    },
+];
+
 export default function AppLayout({ children }: { children: ReactNode }) {
     const page = usePage<SharedProps>();
     const { auth, users, shopSettings, activeShift, recycleCount = 0, flash } = page.props;
     const [currentUrl, queryString] = page.url.split('?');
     const currentTab = new URLSearchParams(queryString ?? '').get('tab') ?? 'receive';
+    const isDashboardRoute = currentUrl.startsWith('/dashboard');
     const isSalesRoute =
         currentUrl === '/' || currentUrl.startsWith('/history') || currentUrl.startsWith('/sales');
     const isInventoryRoute = currentUrl.startsWith('/inventory');
@@ -195,6 +239,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         currentUrl.startsWith('/expenses') ||
         currentUrl.startsWith('/cash-flow') ||
         currentUrl.startsWith('/analytics');
+    const isEmployeesRoute = currentUrl.startsWith('/employees');
+    const currentEmployeeTab = new URLSearchParams(queryString ?? '').get('tab') ?? 'directory';
     const isRecycleRoute = currentUrl.startsWith('/recycle');
     const isSettingsRoute = currentUrl.startsWith('/settings');
     const user = auth.user;
@@ -244,9 +290,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     <div className="flex min-h-screen w-full flex-col lg:flex-row">
                         {/* Transparent Frosted Glass Sidebar — collapsible icon rail with subtle shadow border */}
                         <aside
-                            className={`relative z-20 flex w-full shrink-0 flex-col justify-between border-b border-border/80 bg-white/40 px-2 py-5 backdrop-blur-2xl transition-[width,padding] duration-200 dark:bg-[#15151F]/70 lg:sticky lg:top-0 lg:h-screen lg:border-r lg:border-b-0 lg:py-6 lg:shadow-[4px_0_24px_-12px_rgba(15,23,42,0.18)] dark:lg:shadow-[4px_0_28px_-12px_rgba(0,0,0,0.65)] ${
-                                sidebarCollapsed ? 'lg:w-[78px] lg:px-1.5' : 'lg:w-64 lg:px-1.5'
-                            }`}
+                            className={`relative z-20 flex w-full shrink-0 flex-col justify-between border-b border-border/80 bg-white/40 px-2 py-5 backdrop-blur-2xl transition-[width,padding] duration-200 dark:bg-[#15151F]/70 lg:sticky lg:top-0 lg:h-screen lg:border-r lg:border-b-0 lg:py-6 lg:shadow-[4px_0_24px_-12px_rgba(15,23,42,0.18)] dark:lg:shadow-[4px_0_28px_-12px_rgba(0,0,0,0.65)] ${sidebarCollapsed ? 'lg:w-[78px] lg:px-1.5' : 'lg:w-64 lg:px-1.5'
+                                }`}
                         >
                             {/* Desktop Collapse Toggle Button on Sidebar Edge */}
                             <button
@@ -268,9 +313,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                 <Link
                                     href="/"
                                     title={shopSettings.shop_name}
-                                    className={`flex flex-col gap-1.5 px-2.5 pb-4 transition hover:opacity-90 ${
-                                        sidebarCollapsed ? 'items-center' : 'items-start'
-                                    }`}
+                                    className={`flex flex-col gap-1.5 px-2.5 pb-4 transition hover:opacity-90 ${sidebarCollapsed ? 'items-center' : 'items-start'
+                                        }`}
                                 >
                                     {sidebarCollapsed ? (
                                         <div className="flex size-10 items-center justify-center rounded-[10px] bg-primary text-primary-foreground shadow-xs">
@@ -300,6 +344,41 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                         </div>
                                     )}
 
+                                    {/* 0. Dashboard Direct Link (No Submenu) */}
+                                    <div className="shrink-0">
+                                        <Link href="/dashboard" className="block">
+                                            <Button
+                                                variant={isDashboardRoute ? 'prominent' : 'clear'}
+                                                tint={isDashboardRoute ? activeTheme.primaryHex : undefined}
+                                                size="regular"
+                                                block
+                                                title="Dashboard"
+                                                className={
+                                                    sidebarCollapsed
+                                                        ? '!justify-center !px-0'
+                                                        : '!justify-start'
+                                                }
+                                            >
+                                                <span
+                                                    className={`flex w-full items-center text-xs font-medium sm:text-sm ${
+                                                        sidebarCollapsed
+                                                            ? 'justify-center'
+                                                            : 'justify-start gap-3'
+                                                    } ${
+                                                        isDashboardRoute
+                                                            ? 'text-primary-foreground'
+                                                            : 'text-foreground/85'
+                                                    }`}
+                                                >
+                                                    <SpringIcon>
+                                                        <LayoutDashboard className="size-4" />
+                                                    </SpringIcon>
+                                                    {!sidebarCollapsed && <span>Dashboard</span>}
+                                                </span>
+                                            </Button>
+                                        </Link>
+                                    </div>
+
                                     {/* 1. Sales Side Flyout Menu (Sales POS + Order History) */}
                                     <div className="shrink-0">
                                         <MenuRoot>
@@ -317,15 +396,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                                     }
                                                 >
                                                     <span
-                                                        className={`flex w-full items-center text-xs font-medium sm:text-sm ${
-                                                            sidebarCollapsed
-                                                                ? 'justify-center'
-                                                                : 'justify-between gap-3'
-                                                        } ${
-                                                            isSalesRoute
+                                                        className={`flex w-full items-center text-xs font-medium sm:text-sm ${sidebarCollapsed
+                                                            ? 'justify-center'
+                                                            : 'justify-between gap-3'
+                                                            } ${isSalesRoute
                                                                 ? 'text-primary-foreground'
                                                                 : 'text-foreground/85'
-                                                        }`}
+                                                            }`}
                                                     >
                                                         <span className="inline-flex items-center gap-3">
                                                             <SpringIcon>
@@ -353,11 +430,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                                                     onClick={() => router.visit(sub.href)}
                                                                 >
                                                                     <span
-                                                                        className={`inline-flex items-center gap-2.5 text-xs sm:text-sm ${
-                                                                            active
-                                                                                ? 'font-semibold text-primary'
-                                                                                : 'font-medium text-foreground'
-                                                                        }`}
+                                                                        className={`inline-flex items-center gap-2.5 text-xs sm:text-sm ${active
+                                                                            ? 'font-semibold text-primary'
+                                                                            : 'font-medium text-foreground'
+                                                                            }`}
                                                                     >
                                                                         {sub.renderIcon()}
                                                                         <span>{sub.label}</span>
@@ -388,15 +464,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                                     }
                                                 >
                                                     <span
-                                                        className={`flex w-full items-center text-xs font-medium sm:text-sm ${
-                                                            sidebarCollapsed
-                                                                ? 'justify-center'
-                                                                : 'justify-between gap-3'
-                                                        } ${
-                                                            isInventoryRoute
+                                                        className={`flex w-full items-center text-xs font-medium sm:text-sm ${sidebarCollapsed
+                                                            ? 'justify-center'
+                                                            : 'justify-between gap-3'
+                                                            } ${isInventoryRoute
                                                                 ? 'text-primary-foreground'
                                                                 : 'text-foreground/85'
-                                                        }`}
+                                                            }`}
                                                     >
                                                         <span className="inline-flex items-center gap-3">
                                                             <AnimatedLayers
@@ -430,11 +504,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                                                     }
                                                                 >
                                                                     <span
-                                                                        className={`inline-flex items-center gap-2.5 text-xs sm:text-sm ${
-                                                                            active
-                                                                                ? 'font-semibold text-primary'
-                                                                                : 'font-medium text-foreground'
-                                                                        }`}
+                                                                        className={`inline-flex items-center gap-2.5 text-xs sm:text-sm ${active
+                                                                            ? 'font-semibold text-primary'
+                                                                            : 'font-medium text-foreground'
+                                                                            }`}
                                                                     >
                                                                         {sub.renderIcon()}
                                                                         <span>{sub.label}</span>
@@ -465,15 +538,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                                     }
                                                 >
                                                     <span
-                                                        className={`flex w-full items-center text-xs font-medium sm:text-sm ${
-                                                            sidebarCollapsed
-                                                                ? 'justify-center'
-                                                                : 'justify-between gap-3'
-                                                        } ${
-                                                            isFinanceRoute
+                                                        className={`flex w-full items-center text-xs font-medium sm:text-sm ${sidebarCollapsed
+                                                            ? 'justify-center'
+                                                            : 'justify-between gap-3'
+                                                            } ${isFinanceRoute
                                                                 ? 'text-primary-foreground'
                                                                 : 'text-foreground/85'
-                                                        }`}
+                                                            }`}
                                                     >
                                                         <span className="inline-flex items-center gap-3">
                                                             <SpringIcon>
@@ -501,11 +572,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                                                     onClick={() => router.visit(sub.href)}
                                                                 >
                                                                     <span
-                                                                        className={`inline-flex items-center gap-2.5 text-xs sm:text-sm ${
-                                                                            active
-                                                                                ? 'font-semibold text-primary'
-                                                                                : 'font-medium text-foreground'
-                                                                        }`}
+                                                                        className={`inline-flex items-center gap-2.5 text-xs sm:text-sm ${active
+                                                                            ? 'font-semibold text-primary'
+                                                                            : 'font-medium text-foreground'
+                                                                            }`}
                                                                     >
                                                                         {sub.renderIcon()}
                                                                         <span>{sub.label}</span>
@@ -519,6 +589,89 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                         </MenuRoot>
                                     </div>
 
+                                    {/* 4. Employee & User Management Side Flyout Menu with Animated Users Icon */}
+                                    {user?.is_owner && (
+                                        <div className="shrink-0">
+                                            <MenuRoot>
+                                                <AnimateIcon animateOnHover>
+                                                    <MenuTrigger
+                                                        variant={isEmployeesRoute ? 'prominent' : 'clear'}
+                                                        tint={isEmployeesRoute ? activeTheme.primaryHex : undefined}
+                                                        size="regular"
+                                                        block
+                                                        title="Employee & User Management"
+                                                        className={
+                                                            sidebarCollapsed
+                                                                ? '!justify-center !px-0'
+                                                                : '!justify-between'
+                                                        }
+                                                    >
+                                                        <span
+                                                            className={`flex w-full items-center text-xs font-medium sm:text-sm ${sidebarCollapsed
+                                                                ? 'justify-center'
+                                                                : 'justify-between gap-3'
+                                                                } ${isEmployeesRoute
+                                                                    ? 'text-primary-foreground'
+                                                                    : 'text-foreground/85'
+                                                                }`}
+                                                        >
+                                                            <span className="inline-flex min-w-0 items-center gap-3">
+                                                                <AnimatedUsers
+                                                                    size={16}
+                                                                    className="shrink-0"
+                                                                />
+                                                                {!sidebarCollapsed && (
+                                                                    <span className="truncate">
+                                                                        Employee & Users
+                                                                    </span>
+                                                                )}
+                                                            </span>
+                                                            {!sidebarCollapsed && (
+                                                                <AnimatedChevronRight
+                                                                    size={15}
+                                                                    className="shrink-0 opacity-70"
+                                                                />
+                                                            )}
+                                                        </span>
+                                                    </MenuTrigger>
+                                                </AnimateIcon>
+                                                <MenuPopup side="right" align="start" sideOffset={14}>
+                                                    <MenuGroup>
+                                                        <MenuGroupLabel>
+                                                            Employee & User Management
+                                                        </MenuGroupLabel>
+                                                        {EMPLOYEES_SUBMENUS.map((sub) => {
+                                                            const active =
+                                                                isEmployeesRoute &&
+                                                                currentEmployeeTab === sub.tab;
+                                                            return (
+                                                                <AnimateIcon key={sub.tab} animateOnHover>
+                                                                    <MenuItem
+                                                                        onClick={() =>
+                                                                            router.visit(
+                                                                                `/employees?tab=${sub.tab}`,
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <span
+                                                                            className={`inline-flex items-center gap-2.5 text-xs sm:text-sm ${active
+                                                                                ? 'font-semibold text-primary'
+                                                                                : 'font-medium text-foreground'
+                                                                                }`}
+                                                                        >
+                                                                            {sub.renderIcon()}
+                                                                            <span>{sub.label}</span>
+                                                                        </span>
+                                                                    </MenuItem>
+                                                                </AnimateIcon>
+                                                            );
+                                                        })}
+                                                    </MenuGroup>
+                                                </MenuPopup>
+                                            </MenuRoot>
+                                        </div>
+                                    )}
+
                                     {/* 4. Recycle + Settings (Mobile horizontal nav) */}
                                     <div className="shrink-0 lg:hidden">
                                         <Button
@@ -530,11 +683,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                             className="!justify-start"
                                         >
                                             <span
-                                                className={`flex w-full items-center gap-2 text-xs font-medium sm:text-sm ${
-                                                    isRecycleRoute
-                                                        ? 'text-primary-foreground'
-                                                        : 'text-foreground/85'
-                                                }`}
+                                                className={`flex w-full items-center gap-2 text-xs font-medium sm:text-sm ${isRecycleRoute
+                                                    ? 'text-primary-foreground'
+                                                    : 'text-foreground/85'
+                                                    }`}
                                             >
                                                 <Trash2 className="size-4 shrink-0" />
                                                 <span>Recycle{recycleCount > 0 ? ` (${recycleCount})` : ''}</span>
@@ -552,11 +704,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                                 className="!justify-start"
                                             >
                                                 <span
-                                                    className={`flex w-full items-center gap-3 text-xs font-medium sm:text-sm ${
-                                                        isSettingsRoute
-                                                            ? 'text-primary-foreground'
-                                                            : 'text-foreground/85'
-                                                    }`}
+                                                    className={`flex w-full items-center gap-3 text-xs font-medium sm:text-sm ${isSettingsRoute
+                                                        ? 'text-primary-foreground'
+                                                        : 'text-foreground/85'
+                                                        }`}
                                                 >
                                                     <AnimatedSettings size={16} className="shrink-0" />
                                                     <span>Settings</span>
@@ -585,15 +736,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                         }
                                     >
                                         <span
-                                            className={`flex w-full items-center text-xs font-medium sm:text-sm ${
-                                                sidebarCollapsed
-                                                    ? 'justify-center'
-                                                    : 'justify-between gap-2'
-                                            } ${
-                                                isRecycleRoute
+                                            className={`flex w-full items-center text-xs font-medium sm:text-sm ${sidebarCollapsed
+                                                ? 'justify-center'
+                                                : 'justify-between gap-2'
+                                                } ${isRecycleRoute
                                                     ? 'text-primary-foreground'
                                                     : 'text-foreground/85'
-                                            }`}
+                                                }`}
                                         >
                                             <span className="inline-flex items-center gap-3">
                                                 <SpringIcon>
@@ -603,11 +752,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                             </span>
                                             {!sidebarCollapsed && recycleCount > 0 && (
                                                 <span
-                                                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                                        isRecycleRoute
-                                                            ? 'bg-white/25 text-white'
-                                                            : 'bg-amber-100 text-amber-800'
-                                                    }`}
+                                                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${isRecycleRoute
+                                                        ? 'bg-white/25 text-white'
+                                                        : 'bg-amber-100 text-amber-800'
+                                                        }`}
                                                 >
                                                     {recycleCount}
                                                 </span>
@@ -630,13 +778,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                             }
                                         >
                                             <span
-                                                className={`flex w-full items-center text-xs font-medium sm:text-sm ${
-                                                    sidebarCollapsed ? 'justify-center' : 'gap-3'
-                                                } ${
-                                                    isSettingsRoute
+                                                className={`flex w-full items-center text-xs font-medium sm:text-sm ${sidebarCollapsed ? 'justify-center' : 'gap-3'
+                                                    } ${isSettingsRoute
                                                         ? 'text-primary-foreground'
                                                         : 'text-foreground/85'
-                                                }`}
+                                                    }`}
                                             >
                                                 <AnimatedSettings size={16} className="shrink-0" />
                                                 {!sidebarCollapsed && <span>Settings</span>}

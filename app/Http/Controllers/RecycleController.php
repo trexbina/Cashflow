@@ -107,4 +107,40 @@ class RecycleController extends Controller
 
         return back()->with('success', "Permanently deleted {$receipt}.");
     }
+
+    public function forceDeleteAll(Request $request): RedirectResponse
+    {
+        $user = $request->user() ?? Auth::user();
+        if (! $user->isOwner()) {
+            return back()->with('error', 'Only the Owner can permanently delete sales.');
+        }
+
+        $saleIds = Sale::onlyTrashed()->pluck('id');
+        $count = $saleIds->count();
+
+        if ($count === 0) {
+            return back()->with('success', 'Recycle Bin is already empty.');
+        }
+
+        DB::transaction(function () use ($saleIds, $user, $count) {
+            CashMovement::withTrashed()
+                ->where('source_type', 'sale')
+                ->whereIn('source_id', $saleIds)
+                ->forceDelete();
+
+            Sale::onlyTrashed()
+                ->whereIn('id', $saleIds)
+                ->forceDelete();
+
+            AuditLog::create([
+                'user_id' => $user->id,
+                'action' => 'sales_permanently_deleted_all',
+                'auditable_type' => 'sale',
+                'auditable_id' => 0,
+                'reason' => "Permanently deleted all {$count} sales from Recycle Bin",
+            ]);
+        });
+
+        return back()->with('success', "Permanently deleted {$count} sale".($count === 1 ? '' : 's').' from Recycle Bin.');
+    }
 }

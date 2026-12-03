@@ -146,6 +146,8 @@ export default function SalesOverview({
     const [showClearWarning, setShowClearWarning] = useState(false);
     const [clearReason, setClearReason] = useState('');
     const [clearing, setClearing] = useState(false);
+    const [salesOpen, setSalesOpen] = useState(false);
+    const [expensesOpen, setExpensesOpen] = useState(false);
 
     const handleClearDay = () => {
         if (clearing) return;
@@ -233,10 +235,16 @@ export default function SalesOverview({
                                 Sales POS
                             </Link>
                             <div>
-                                <h2 className="dc-h text-xl text-foreground">
-                                    Sales Overview — {periodLabel}
-                                </h2>
-                                <p className="text-xs text-muted-foreground">
+                                <div className="flex flex-wrap items-center gap-2.5">
+                                    <h2 className="dc-h text-2xl font-bold text-foreground">
+                                        Sales Overview
+                                    </h2>
+                                    <span className="inline-flex items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/10 px-3 py-1 text-sm font-bold text-primary sm:text-base">
+                                        <Calendar className="size-4" />
+                                        {view === 'day' ? 'Date:' : 'Period:'} {periodLabel}
+                                    </span>
+                                </div>
+                                <p className="mt-1 text-sm font-medium text-muted-foreground">
                                     Net Income = Net Sales − Cost of Goods Sale − Operating Expenses
                                 </p>
                             </div>
@@ -408,7 +416,7 @@ export default function SalesOverview({
 
                     <div className="mt-5 grid gap-3 lg:grid-cols-[1.4fr_1fr]">
                     <div
-                        className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 ${
+                        className={`flex flex-col justify-between gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center ${
                             isGain
                                 ? 'border-emerald-300/80 bg-emerald-50/85'
                                 : isLoss
@@ -453,16 +461,17 @@ export default function SalesOverview({
                                         </span>
                                     )}
                                 </div>
-                                <div className="mt-1 text-xs text-muted-foreground">
-                                    {summary.sale_count === 0 && summary.sales_returns === 0 && summary.operating_expenses > 0 ? 'Operating expenses only' : 'Net income'} for {periodLabel} ({summary.sale_count} sale
+                                <div className="mt-1.5 text-sm font-semibold text-foreground/80 sm:text-base">
+                                    {summary.sale_count === 0 && summary.sales_returns === 0 && summary.operating_expenses > 0 ? 'Operating expenses only' : 'Net income'} for{' '}
+                                    <span className="font-bold text-foreground">{periodLabel}</span> ({summary.sale_count} sale
                                     {summary.sale_count === 1 ? '' : 's'})
                                 </div>
                             </div>
                         </div>
 
-                        <div className="text-right">
+                        <div className="ml-auto flex flex-col items-end text-right">
                             <div
-                                className={`dc-num text-3xl font-extrabold ${
+                                className={`dc-num text-4xl font-extrabold tracking-tight ${
                                     isGain
                                         ? 'text-emerald-700'
                                         : isLoss
@@ -473,10 +482,12 @@ export default function SalesOverview({
                                 {isGain ? '+' : ''}
                                 {fmtMoney(netIncome, sym)}
                             </div>
-                            <div className="mt-0.5 text-[11px] text-muted-foreground">
-                                {fmtMoney(summary.net_sales, sym)} Sales −{' '}
-                                {fmtMoney(summary.cogs, sym)} Cost of Goods Sale −{' '}
-                                {fmtMoney(summary.operating_expenses, sym)} Expenses
+                            <div className="mt-2 inline-flex flex-wrap items-center justify-end gap-1.5 rounded-xl border border-border/60 bg-white/80 px-3 py-1.5 text-xs font-semibold text-foreground/85 sm:text-sm">
+                                <span>{fmtMoney(summary.net_sales, sym)} Sales</span>
+                                <span className="text-muted-foreground">−</span>
+                                <span>{fmtMoney(summary.cogs, sym)} Cost of Goods Sale</span>
+                                <span className="text-muted-foreground">−</span>
+                                <span className="text-rose-600">{fmtMoney(summary.operating_expenses, sym)} Expenses</span>
                             </div>
                         </div>
                     </div>
@@ -527,175 +538,30 @@ export default function SalesOverview({
                     </div>
                 </div>
 
-                {/* Details Grid: Sales List + Expenses Breakdown */}
-                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                    <div className="coffee-card rounded-[24px] p-5 lg:col-span-7">
-                        <div className="flex items-center justify-between">
-                            <h3 className="inline-flex items-center gap-2 text-base font-bold text-foreground">
-                                <Coffee className="size-4 text-primary" />
-                                Sales Recorded ({sales.length})
-                            </h3>
-                            <Link
-                                href={`/history${view === 'day' ? `?business_date=${date}` : ''}`}
-                                className="text-xs font-semibold text-primary hover:underline"
-                            >
-                                Open Sales History →
-                            </Link>
-                        </div>
-
-                        <div className="mt-3 space-y-2.5 text-xs">
-                            {sales.length === 0 ? (
-                                <p className="py-8 text-center text-muted-foreground">
-                                    No sales recorded for {periodLabel}.
-                                </p>
-                            ) : (
-                                sales.map((s) => (
-                                    <div
-                                        key={s.id}
-                                        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-white/55 px-4 py-3"
-                                    >
-                                        <div>
-                                            <div className="flex items-center gap-2">
-                                                <span className="font-mono font-bold text-primary">
-                                                    {s.receipt_number}
-                                                </span>
-                                                <span className="text-[11px] text-muted-foreground">
-                                                    {s.business_date}
-                                                    {(s.entered_at || s.created_at) &&
-                                                        ` · ${new Date((s.entered_at || s.created_at) as string).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}
-                                                </span>
-                                                {s.payments.map((p) => {
-                                                    const name = p.payment_account?.name ?? 'Other';
-                                                    const isCash = name.toLowerCase().includes('cash');
-                                                    return (
-                                                        <span
-                                                            key={p.id}
-                                                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                                                isCash
-                                                                    ? 'bg-emerald-100 text-emerald-800'
-                                                                    : 'bg-sky-100 text-sky-800'
-                                                            }`}
-                                                        >
-                                                            {name}
-                                                            {s.payments.length > 1 ? ` · ${fmtMoney(p.amount, sym)}` : ''}
-                                                        </span>
-                                                    );
-                                                })}
-                                            </div>
-                                            <div className="mt-0.5 text-foreground">
-                                                {s.items
-                                                    .map(
-                                                        (i) =>
-                                                            `${i.quantity}× ${i.product_name_snapshot} (${i.size_name_snapshot})`,
-                                                    )
-                                                    .join(', ')}
-                                            </div>
-                                        </div>
-                                        <div className="text-right">
-                                            <div className="dc-num text-sm font-bold text-foreground">
-                                                {fmtMoney(s.net_sales, sym)}
-                                            </div>
-                                            <div className="text-[11px] text-muted-foreground">
-                                                Cost of Goods Sale: {fmtMoney(s.total_cogs, sym)}
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))
-                            )}
-                        </div>
-                    </div>
-
-                    <div className="coffee-card rounded-[24px] p-5 lg:col-span-5">
-                        <div className="flex items-center justify-between">
-                            <h3 className="inline-flex items-center gap-2 text-base font-bold text-foreground">
-                                <Receipt className="size-4 text-primary" />
-                                Operating Expenses ({summary.included_expenses.length})
-                            </h3>
-                            <Link
-                                href={`/expenses?period=${view}&date=${filters.from_date}&end=${filters.to_date}`}
-                                className="text-xs font-semibold text-primary hover:underline"
-                            >
-                                Manage Expenses →
-                            </Link>
-                        </div>
-
-                        <div className="mt-3 space-y-2 text-xs">
-                            {summary.included_expenses.length === 0 ? (
-                                <p className="py-8 text-center text-muted-foreground">
-                                    No operating expenses for {periodLabel}.
-                                </p>
-                            ) : (
-                                summary.included_expenses.map((ex) => (
-                                    <div
-                                        key={ex.id}
-                                        className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-white/55 px-3.5 py-2.5"
-                                    >
-                                        <div className="min-w-0">
-                                            <div className="truncate font-semibold text-foreground">
-                                                {ex.title}
-                                            </div>
-                                            <div className="text-[11px] text-muted-foreground">
-                                                {ex.category} · {ex.date_incurred}
-                                                {ex.allocation_note ? ` · ${ex.allocation_note}` : ''}
-                                            </div>
-                                        </div>
-                                        <span className="dc-num shrink-0 font-bold text-rose-600">
-                                            -{fmtMoney(ex.period_amount, sym)}
-                                        </span>
-                                    </div>
-                                ))
-                            )}
-                        </div>
-
-                        {summary.top_by_quantity.length > 0 && (
-                            <div className="mt-5 border-t border-border pt-4">
-                                <h4 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                                    <Calendar className="size-3.5" />
-                                    Top Items Sold
-                                </h4>
-                                <div className="mt-2 space-y-1.5 text-xs">
-                                    {summary.top_by_quantity.slice(0, 5).map((p) => (
-                                        <div
-                                            key={p.product_name}
-                                            className="flex justify-between text-foreground"
-                                        >
-                                            <span>
-                                                {p.product_name} ({p.quantity})
-                                            </span>
-                                            <span className="dc-num font-semibold">
-                                                {fmtMoney(p.net_sales, sym)}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </div>
-                {/* Products Sold List (with Picture, Size, Qty, Unit Price, Net Sales, Cost of Goods Sale, Gross Profit) */}
+                {/* Products Sold List (Always shown right after Sales Overview) */}
                 <div className="coffee-card rounded-[24px] p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <h3 className="inline-flex items-center gap-2 text-base font-bold text-foreground">
-                                <Coffee className="size-4 text-primary" />
+                            <h3 className="inline-flex items-center gap-2 text-lg font-bold text-foreground">
+                                <Coffee className="size-5 text-primary" />
                                 Products Sold ({productsSold.reduce((s, p) => s + p.quantity, 0)} items)
                             </h3>
-                            <p className="text-xs text-muted-foreground">
-                                Breakdown of every drink and pastry sold in {periodLabel}
+                            <p className="text-sm text-muted-foreground">
+                                Breakdown of every drink and pastry sold in <strong className="text-foreground">{periodLabel}</strong>
                             </p>
                         </div>
                     </div>
 
                     <div className="mt-4 divide-y divide-border/70">
                         {productsSold.length === 0 ? (
-                            <p className="py-8 text-center text-xs text-muted-foreground">
+                            <p className="py-8 text-center text-sm text-muted-foreground">
                                 No products sold for {periodLabel}.
                             </p>
                         ) : (
                             productsSold.map((prod) => (
                                 <div
                                     key={prod.key}
-                                    className="flex flex-wrap items-center justify-between gap-4 py-3"
+                                    className="flex flex-wrap items-center justify-between gap-4 py-3.5"
                                 >
                                     <div className="flex items-center gap-3.5">
                                         <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border bg-white/75 p-1">
@@ -703,7 +569,7 @@ export default function SalesOverview({
                                                 <img
                                                     src={prod.image_url}
                                                     alt={prod.product_name}
-                                                    className="size-full rounded-xl object-cover"
+                                                    className="size-full rounded-xl object-contain"
                                                 />
                                             ) : (
                                                 <div className="scale-50">
@@ -715,57 +581,245 @@ export default function SalesOverview({
                                             )}
                                         </div>
                                         <div>
-                                            <div className="text-sm font-bold text-foreground">
+                                            <div className="text-base font-bold text-foreground">
                                                 {prod.product_name}{' '}
-                                                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                                                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
                                                     {prod.size_name}
                                                 </span>
                                             </div>
                                             <div className="mt-0.5 text-xs text-muted-foreground">
                                                 {prod.category} · Unit Price:{' '}
-                                                <span className="dc-num font-medium text-foreground">
+                                                <span className="dc-num font-semibold text-foreground">
                                                     {fmtMoney(prod.unit_price, sym)}
                                                 </span>
                                             </div>
                                         </div>
                                     </div>
 
-                                    <div className="flex flex-wrap items-center gap-6 text-right text-xs">
+                                    <div className="flex flex-wrap items-center gap-6 text-right text-sm">
                                         <div>
-                                            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                                            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                                                 Qty Sold
                                             </div>
-                                            <div className="dc-num text-sm font-bold text-foreground">
+                                            <div className="dc-num text-base font-bold text-foreground">
                                                 {prod.quantity}
                                             </div>
                                         </div>
                                         <div>
-                                            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                                            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                                                 Net Sales
                                             </div>
-                                            <div className="dc-num text-sm font-bold text-foreground">
+                                            <div className="dc-num text-base font-bold text-foreground">
                                                 {fmtMoney(prod.net_sales, sym)}
                                             </div>
                                         </div>
                                         <div>
-                                            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                                            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                                                 Cost of Goods Sale
                                             </div>
-                                            <div className="dc-num text-sm font-medium text-muted-foreground">
+                                            <div className="dc-num text-base font-semibold text-muted-foreground">
                                                 {fmtMoney(prod.cogs, sym)}
                                             </div>
                                         </div>
                                         <div>
-                                            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                                            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                                                 Gross Profit
                                             </div>
-                                            <div className="dc-num text-sm font-bold text-emerald-700">
+                                            <div className="dc-num text-base font-bold text-emerald-700">
                                                 {fmtMoney(prod.gross_profit, sym)}
                                             </div>
                                         </div>
                                     </div>
                                 </div>
                             ))
+                        )}
+                    </div>
+                </div>
+
+                {/* Collapsible Details Grid: Sales Recorded + Operating Expenses */}
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                    <div className="coffee-card rounded-[24px] p-5 lg:col-span-7">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setSalesOpen((prev) => !prev)}
+                                className="inline-flex cursor-pointer items-center gap-2 text-left text-base font-bold text-foreground transition hover:text-primary"
+                            >
+                                <ChevronDown
+                                    className={`size-4 text-muted-foreground transition-transform duration-200 ${
+                                        salesOpen ? 'rotate-180' : ''
+                                    }`}
+                                />
+                                <Coffee className="size-4 text-primary" />
+                                Sales Recorded ({sales.length})
+                            </button>
+                            <div className="flex items-center gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setSalesOpen((prev) => !prev)}
+                                    className="cursor-pointer rounded-lg border border-border bg-white/75 px-2.5 py-1 text-xs font-semibold text-muted-foreground transition hover:text-foreground"
+                                >
+                                    {salesOpen ? 'Hide' : 'Show'}
+                                </button>
+                                <Link
+                                    href={`/history${view === 'day' ? `?business_date=${date}` : ''}`}
+                                    className="text-xs font-semibold text-primary hover:underline"
+                                >
+                                    Open Sales History →
+                                </Link>
+                            </div>
+                        </div>
+
+                        {salesOpen && (
+                            <div className="mt-3 space-y-2.5 text-xs">
+                                {sales.length === 0 ? (
+                                    <p className="py-8 text-center text-sm text-muted-foreground">
+                                        No sales recorded for {periodLabel}.
+                                    </p>
+                                ) : (
+                                    sales.map((s) => (
+                                        <div
+                                            key={s.id}
+                                            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-white/55 px-4 py-3"
+                                        >
+                                            <div>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-mono font-bold text-primary">
+                                                        {s.receipt_number}
+                                                    </span>
+                                                    <span className="text-xs text-muted-foreground">
+                                                        {s.business_date}
+                                                        {(s.entered_at || s.created_at) &&
+                                                            ` · ${new Date((s.entered_at || s.created_at) as string).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}
+                                                    </span>
+                                                    {s.payments.map((p) => {
+                                                        const name = p.payment_account?.name ?? 'Other';
+                                                        const isCash = name.toLowerCase().includes('cash');
+                                                        return (
+                                                            <span
+                                                                key={p.id}
+                                                                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                                                    isCash
+                                                                        ? 'bg-emerald-100 text-emerald-800'
+                                                                        : 'bg-sky-100 text-sky-800'
+                                                                }`}
+                                                            >
+                                                                {name}
+                                                                {s.payments.length > 1 ? ` · ${fmtMoney(p.amount, sym)}` : ''}
+                                                            </span>
+                                                        );
+                                                    })}
+                                                </div>
+                                                <div className="mt-0.5 text-foreground">
+                                                    {s.items
+                                                        .map(
+                                                            (i) =>
+                                                                `${i.quantity}× ${i.product_name_snapshot} (${i.size_name_snapshot})`,
+                                                        )
+                                                        .join(', ')}
+                                                </div>
+                                            </div>
+                                            <div className="text-right">
+                                                <div className="dc-num text-sm font-bold text-foreground">
+                                                    {fmtMoney(s.net_sales, sym)}
+                                                </div>
+                                                <div className="text-[11px] text-muted-foreground">
+                                                    Cost of Goods Sale: {fmtMoney(s.total_cogs, sym)}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="coffee-card rounded-[24px] p-5 lg:col-span-5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setExpensesOpen((prev) => !prev)}
+                                className="inline-flex cursor-pointer items-center gap-2 text-left text-base font-bold text-foreground transition hover:text-primary"
+                            >
+                                <ChevronDown
+                                    className={`size-4 text-muted-foreground transition-transform duration-200 ${
+                                        expensesOpen ? 'rotate-180' : ''
+                                    }`}
+                                />
+                                <Receipt className="size-4 text-primary" />
+                                Operating Expenses ({summary.included_expenses.length})
+                            </button>
+                            <div className="flex items-center gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setExpensesOpen((prev) => !prev)}
+                                    className="cursor-pointer rounded-lg border border-border bg-white/75 px-2.5 py-1 text-xs font-semibold text-muted-foreground transition hover:text-foreground"
+                                >
+                                    {expensesOpen ? 'Hide' : 'Show'}
+                                </button>
+                                <Link
+                                    href={`/expenses?period=${view}&date=${filters.from_date}&end=${filters.to_date}`}
+                                    className="text-xs font-semibold text-primary hover:underline"
+                                >
+                                    Manage Expenses →
+                                </Link>
+                            </div>
+                        </div>
+
+                        {expensesOpen && (
+                            <>
+                                <div className="mt-3 space-y-2 text-xs">
+                                    {summary.included_expenses.length === 0 ? (
+                                        <p className="py-8 text-center text-sm text-muted-foreground">
+                                            No operating expenses for {periodLabel}.
+                                        </p>
+                                    ) : (
+                                        summary.included_expenses.map((ex) => (
+                                            <div
+                                                key={ex.id}
+                                                className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-white/55 px-3.5 py-2.5"
+                                            >
+                                                <div className="min-w-0">
+                                                    <div className="truncate font-semibold text-foreground">
+                                                        {ex.title}
+                                                    </div>
+                                                    <div className="text-[11px] text-muted-foreground">
+                                                        {ex.category} · {ex.date_incurred}
+                                                        {ex.allocation_note ? ` · ${ex.allocation_note}` : ''}
+                                                    </div>
+                                                </div>
+                                                <span className="dc-num shrink-0 font-bold text-rose-600">
+                                                    -{fmtMoney(ex.period_amount, sym)}
+                                                </span>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+
+                                {summary.top_by_quantity.length > 0 && (
+                                    <div className="mt-5 border-t border-border pt-4">
+                                        <h4 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                            <Calendar className="size-3.5" />
+                                            Top Items Sold
+                                        </h4>
+                                        <div className="mt-2 space-y-1.5 text-xs">
+                                            {summary.top_by_quantity.slice(0, 5).map((p) => (
+                                                <div
+                                                    key={p.product_name}
+                                                    className="flex justify-between text-foreground"
+                                                >
+                                                    <span>
+                                                        {p.product_name} ({p.quantity})
+                                                    </span>
+                                                    <span className="dc-num font-semibold">
+                                                        {fmtMoney(p.net_sales, sym)}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </>
                         )}
                     </div>
                 </div>
@@ -850,9 +904,9 @@ function KpiTile({
                 : 'text-foreground';
     return (
         <div className="rounded-2xl border border-border bg-white/60 p-4">
-            <div className="text-xs font-medium text-muted-foreground">{label}</div>
-            <div className={`dc-num mt-1 text-xl font-bold ${color}`}>{value}</div>
-            <div className="mt-1 text-[11px] text-muted-foreground">{sub}</div>
+            <div className="text-sm font-semibold text-muted-foreground">{label}</div>
+            <div className={`dc-num mt-1.5 text-2xl font-extrabold ${color}`}>{value}</div>
+            <div className="mt-1 text-xs font-medium text-muted-foreground">{sub}</div>
         </div>
     );
 }

@@ -27,6 +27,37 @@ interface ProductSize {
     selling_price: number;
     recipe_cost: number;
     has_missing_cost: boolean;
+    image_url?: string | null;
+}
+
+function getDynamicSizeScale(sizes: ProductSize[], activeSize: ProductSize): number {
+    if (sizes.length <= 1) return 1;
+
+    const parseSizeValue = (label: string, fallbackPrice: number): number => {
+        const lower = label.toLowerCase();
+        const numMatch = lower.match(/(\d+(?:\.\d+)?)\s*(oz|ml|l|g|pc|pcs)?/);
+        if (numMatch) {
+            const val = parseFloat(numMatch[1]);
+            const unit = numMatch[2];
+            return unit === 'l' ? val * 1000 : val;
+        }
+        if (lower.includes('xs') || lower.includes('mini')) return 1;
+        if (lower.includes('small') || lower === 's') return 2;
+        if (lower.includes('regular') || lower.includes('medium') || lower === 'm') return 3;
+        if (lower.includes('large') || lower === 'l') return 4;
+        if (lower.includes('xl') || lower.includes('venti') || lower.includes('jumbo')) return 5;
+        return fallbackPrice;
+    };
+
+    const ranked = [...sizes]
+        .map((s) => ({ id: s.id, val: parseSizeValue(s.size_name, s.selling_price) }))
+        .sort((a, b) => a.val - b.val);
+
+    const idx = ranked.findIndex((r) => r.id === activeSize.id);
+    if (idx === -1 || ranked.length <= 1) return 1;
+
+    const ratio = idx / (ranked.length - 1); // 0 (smallest) -> 1 (largest)
+    return 0.84 + ratio * 0.2; // 0.84x -> 1.04x, fits cleanly inside card
 }
 
 interface Product {
@@ -549,21 +580,39 @@ export default function SalesIndex({
                                         className="flex flex-col justify-between p-4 shadow-[0_12px_28px_-14px_rgba(21,22,63,0.14)]"
                                     >
                                         <div>
-                                            {/* Coffee Image Stage */}
-                                            <div className="flex items-center justify-center py-2">
-                                                {product.image_url ? (
-                                                    <img
-                                                        src={product.image_url}
-                                                        alt={product.name}
-                                                        className="h-28 w-full rounded-[10px] object-cover shadow-xs"
-                                                    />
-                                                ) : (
-                                                    <CoffeeArtwork
-                                                        name={product.name}
-                                                        category={product.category}
-                                                    />
-                                                )}
-                                            </div>
+                                            {/* Dynamic Product & Size Image Stage */}
+                                            {(() => {
+                                                const activeImageUrl =
+                                                    activeSize.image_url || product.image_url;
+                                                const sizeScale = getDynamicSizeScale(
+                                                    product.sizes,
+                                                    activeSize,
+                                                );
+                                                return (
+                                                    <div className="relative mb-2 flex h-36 w-full items-center justify-center overflow-hidden rounded-[12px] border border-border/50 bg-gradient-to-b from-muted/20 to-muted/40 p-2">
+                                                        <div
+                                                            className="flex h-full w-full items-center justify-center transition-transform duration-300 ease-out"
+                                                            style={{ transform: `scale(${sizeScale})` }}
+                                                        >
+                                                            {activeImageUrl ? (
+                                                                <img
+                                                                    src={activeImageUrl}
+                                                                    alt={`${product.name} (${activeSize.size_name})`}
+                                                                    className="h-full w-full object-contain drop-shadow-xs"
+                                                                />
+                                                            ) : (
+                                                                <CoffeeArtwork
+                                                                    name={product.name}
+                                                                    category={product.category}
+                                                                />
+                                                            )}
+                                                        </div>
+                                                        <span className="absolute right-2 bottom-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-md">
+                                                            {activeSize.size_name}
+                                                        </span>
+                                                    </div>
+                                                );
+                                            })()}
 
                                             {/* Title + Size Pills */}
                                             <div className="mt-1">
@@ -626,10 +675,14 @@ export default function SalesIndex({
                                                     </div>
                                                 )}
 
-                                                {activeSize.has_missing_cost && (
+                                                {activeSize.has_missing_cost ? (
                                                     <div className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-medium text-destructive">
                                                         <AlertTriangle className="size-3" />
                                                         No recipe cost
+                                                    </div>
+                                                ) : (
+                                                    <div className="mt-1.5 text-[10px] font-medium text-muted-foreground">
+                                                        Recipe cost: {fmtMoney(activeSize.recipe_cost, sym)}
                                                     </div>
                                                 )}
                                             </div>

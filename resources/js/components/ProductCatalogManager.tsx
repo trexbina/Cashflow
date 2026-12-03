@@ -539,12 +539,12 @@ export default function ProductCatalogManager({
                         >
                             <div>
                                 {/* Top Rounded Image Stage */}
-                                <div className="relative h-40 w-full overflow-hidden rounded-[12px] border border-border/50 bg-muted/30">
+                                <div className="relative flex h-44 w-full items-center justify-center overflow-hidden rounded-[12px] border border-border/50 bg-gradient-to-b from-muted/20 to-muted/40">
                                     {product.image_url ? (
                                         <img
                                             src={product.image_url}
                                             alt={product.name}
-                                            className="h-full w-full object-cover"
+                                            className="h-full w-full object-contain p-2 drop-shadow-xs"
                                         />
                                     ) : (
                                         <div

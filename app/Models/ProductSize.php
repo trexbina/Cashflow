@@ -56,20 +56,17 @@ class ProductSize extends Model
         }
 
         $cost = 0.0;
-        $missing = false;
 
         foreach ($ingredients as $ri) {
             $item = $ri->inventoryItem;
-            if (! $item || (float) $item->weighted_avg_cost <= 0) {
-                $missing = true;
-            } else {
+            if ($item && (float) $item->weighted_avg_cost > 0) {
                 $cost += (float) $ri->quantity * (float) $item->weighted_avg_cost;
             }
         }
 
         return [
             'cost' => round($cost, 6),
-            'has_missing_cost' => $missing,
+            'has_missing_cost' => $cost <= 0,
         ];
     }
 }

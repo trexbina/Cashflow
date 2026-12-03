@@ -24,6 +24,15 @@ class AuthController extends Controller
             return back()->withErrors(['email' => 'Invalid email or password.'])->onlyInput('email');
         }
 
+        $user = Auth::user();
+        if ($user && $user->is_active === false) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return back()->withErrors(['email' => 'This account has been deactivated. Contact the owner.'])->onlyInput('email');
+        }
+
         $request->session()->regenerate();
 
         return redirect()->intended('/');
