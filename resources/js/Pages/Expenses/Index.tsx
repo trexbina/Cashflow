@@ -104,7 +104,14 @@ export default function ExpensesIndex({
         range: 'Operating expenses from ' + periodLabel,
     }[period];
     const [showAddModal, setShowAddModal] = useState(false);
-    const [filter, setFilter] = useState<'today' | 'all' | 'unpaid' | 'paid'>('today');
+    const [filter, setFilter] = useState<'today' | 'all' | 'unpaid' | 'paid'>(() => {
+        if (typeof window === 'undefined') return 'today';
+        const param = new URLSearchParams(window.location.search).get('tab');
+        if (param === 'unpaid' || param === 'paid' || param === 'all' || param === 'today') {
+            return param;
+        }
+        return 'today';
+    });
     const [payModalExpense, setPayModalExpense] = useState<ExpenseRow | null>(null);
     const [payAccountId, setPayAccountId] = useState<number>(paymentAccounts[0]?.id ?? 1);
     const [payDate, setPayDate] = useState<string>(today);

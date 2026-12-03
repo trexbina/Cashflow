@@ -180,7 +180,9 @@ export default function ProductCatalogManager({
 
     // Form fields
     const [name, setName] = useState('');
-    const [category, setCategory] = useState('Espresso');
+    const [category, setCategory] = useState('Coffee');
+    const [customCategoryMode, setCustomCategoryMode] = useState(false);
+    const [customCategories, setCustomCategories] = useState<string[]>([]);
     const [status, setStatus] = useState<'active' | 'draft' | 'testing'>('active');
     const [prepTime, setPrepTime] = useState('3 min');
     const [description, setDescription] = useState('');
@@ -223,10 +225,31 @@ export default function ProductCatalogManager({
         return products.filter((p) => p.category === selectedCategory);
     }, [products, selectedCategory]);
 
+    const availableCategoryOptions = useMemo(() => {
+        const set = new Set<string>([
+            'Coffee',
+            'Espresso',
+            'Non-Coffee',
+            'Soda Mix',
+            'Frappe',
+            'Cold Brew',
+            'Pastries',
+            'Snack',
+            'Cake',
+            'Bread',
+            ...customCategories,
+        ]);
+        for (const p of products) {
+            if (p.category) set.add(p.category);
+        }
+        return Array.from(set);
+    }, [products, customCategories]);
+
     const openCreateDialog = () => {
         setEditingProduct(null);
         setName('');
-        setCategory('Espresso');
+        setCategory(availableCategoryOptions[0] ?? 'Coffee');
+        setCustomCategoryMode(false);
         setStatus('active');
         setPrepTime('3 min');
         setDescription('');
@@ -249,6 +272,7 @@ export default function ProductCatalogManager({
         setEditingProduct(p);
         setName(p.name);
         setCategory(p.category);
+        setCustomCategoryMode(false);
         setStatus((p.status as 'active' | 'draft' | 'testing') || 'active');
         setPrepTime(p.prep_time || '3 min');
         setDescription(p.description || '');
@@ -857,23 +881,80 @@ export default function ProductCatalogManager({
                                         />
                                     </div>
                                     <div>
-                                        <label className="text-xs font-semibold text-foreground">
-                                            Category
-                                        </label>
-                                        <input
-                                            type="text"
-                                            list="product-categories-list"
-                                            value={category}
-                                            onChange={(e) => setCategory(e.target.value)}
-                                            className="coffee-input mt-1 w-full rounded-[8px] px-3 py-2 text-xs"
-                                        />
-                                        <datalist id="product-categories-list">
-                                            <option value="Espresso" />
-                                            <option value="Non-Coffee" />
-                                            <option value="Pastries" />
-                                            <option value="Cold Brew" />
-                                            <option value="Frappe" />
-                                        </datalist>
+                                        <div className="flex items-center justify-between gap-2">
+                                            <label className="text-xs font-semibold text-foreground">
+                                                Category
+                                            </label>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    if (customCategoryMode) {
+                                                        setCustomCategoryMode(false);
+                                                        if (!category.trim()) {
+                                                            setCategory(availableCategoryOptions[0] ?? 'Coffee');
+                                                        }
+                                                    } else {
+                                                        setCustomCategoryMode(true);
+                                                        setCategory('');
+                                                    }
+                                                }}
+                                                className="cursor-pointer text-[11px] font-bold text-primary hover:underline"
+                                            >
+                                                {customCategoryMode ? 'Choose existing' : '+ Custom category'}
+                                            </button>
+                                        </div>
+
+                                        {customCategoryMode ? (
+                                            <div className="mt-1 flex items-center gap-1.5">
+                                                <input
+                                                    type="text"
+                                                    placeholder="Type new category (e.g. Milk Tea)"
+                                                    value={category}
+                                                    onChange={(e) => setCategory(e.target.value)}
+                                                    className="coffee-input w-full rounded-[8px] px-3 py-2 text-xs"
+                                                    autoFocus
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        const trimmed = category.trim();
+                                                        if (!trimmed) return;
+                                                        setCustomCategories((prev) =>
+                                                            prev.includes(trimmed) ? prev : [...prev, trimmed],
+                                                        );
+                                                        setCategory(trimmed);
+                                                        setCustomCategoryMode(false);
+                                                    }}
+                                                    className="shrink-0 cursor-pointer rounded-[8px] bg-primary px-3 py-2 text-xs font-bold text-primary-foreground transition hover:bg-primary/90"
+                                                >
+                                                    Add
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <select
+                                                value={
+                                                    availableCategoryOptions.includes(category)
+                                                        ? category
+                                                        : '__custom__'
+                                                }
+                                                onChange={(e) => {
+                                                    if (e.target.value === '__custom__') {
+                                                        setCustomCategoryMode(true);
+                                                        setCategory('');
+                                                    } else {
+                                                        setCategory(e.target.value);
+                                                    }
+                                                }}
+                                                className="coffee-input mt-1 w-full rounded-[8px] px-2.5 py-2 text-xs font-medium"
+                                            >
+                                                {availableCategoryOptions.map((opt) => (
+                                                    <option key={opt} value={opt}>
+                                                        {opt}
+                                                    </option>
+                                                ))}
+                                                <option value="__custom__">+ Add New Category...</option>
+                                            </select>
+                                        )}
                                     </div>
                                     <div className="grid grid-cols-2 gap-2">
                                         <div>

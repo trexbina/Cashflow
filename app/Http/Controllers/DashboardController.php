@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Expense;
 use App\Models\InventoryItem;
 use App\Models\Sale;
 use App\Models\User;
@@ -20,14 +21,32 @@ class DashboardController extends Controller
 
     public function index(Request $request): Response
     {
-        $period = in_array($request->string('period')->toString(), ['today', 'month', 'year'], true)
+        $period = in_array($request->string('period')->toString(), ['today', 'date', 'range', 'month', 'year'], true)
             ? $request->string('period')->toString()
             : 'today';
 
         $today = Carbon::today();
         $todayStr = $today->toDateString();
 
-        if ($period === 'month') {
+        $selectedDate = $request->string('date')->toString() ?: $todayStr;
+        $selectedFrom = $request->string('from_date')->toString() ?: $today->copy()->subDays(6)->toDateString();
+        $selectedTo = $request->string('to_date')->toString() ?: $todayStr;
+
+        if ($period === 'date') {
+            $d = Carbon::parse($selectedDate);
+            $fromDate = $d->toDateString();
+            $toDate = $d->toDateString();
+            $periodLabel = $d->format('F j, Y');
+        } elseif ($period === 'range') {
+            $dFrom = Carbon::parse($selectedFrom);
+            $dTo = Carbon::parse($selectedTo);
+            if ($dFrom->gt($dTo)) {
+                [$dFrom, $dTo] = [$dTo, $dFrom];
+            }
+            $fromDate = $dFrom->toDateString();
+            $toDate = $dTo->toDateString();
+            $periodLabel = $dFrom->format('M j, Y').' – '.$dTo->format('M j, Y');
+        } elseif ($period === 'month') {
             $fromDate = $today->copy()->startOfMonth()->toDateString();
             $toDate = $today->copy()->endOfMonth()->toDateString();
             $periodLabel = $today->format('F Y');
@@ -136,10 +155,27 @@ class DashboardController extends Controller
         $totalUsers = User::count();
         $activeUsers = User::where('is_active', true)->count();
 
+        $monthlyBudget = BudgetController::monthlySummary($today->format('Y-m'));
+
+        $unpaidQuery = Expense::where('payment_status', 'unpaid');
+        $unpaidExpenses = [
+            'count' => (clone $unpaidQuery)->count(),
+            'total_amount' => round((float) (clone $unpaidQuery)->sum('amount'), 2),
+            'overdue_count' => (clone $unpaidQuery)
+                ->whereNotNull('due_date')
+                ->whereDate('due_date', '<', $todayStr)
+                ->count(),
+        ];
+
         return Inertia::render('Dashboard/Index', [
             'period' => $period,
             'periodLabel' => $periodLabel,
             'today' => $todayStr,
+            'filters' => [
+                'date' => $selectedDate,
+                'from_date' => $fromDate,
+                'to_date' => $toDate,
+            ],
             'summary' => [
                 'net_sales' => round((float) ($summary['net_sales'] ?? 0), 2),
                 'gross_sales' => round((float) ($summary['gross_sales'] ?? 0), 2),
@@ -179,6 +215,8 @@ class DashboardController extends Controller
                 'seven_day_total' => round($sevenDayTotal, 2),
             ],
             'recentSales' => $recentSales,
+            'monthlyBudget' => $monthlyBudget,
+            'unpaidExpenses' => $unpaidExpenses,
         ]);
     }
 }

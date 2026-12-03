@@ -9,6 +9,7 @@ import {
     Wallet,
 } from 'lucide-react';
 import { useState } from 'react';
+import CashFlowTemplates from '@/components/CashFlowTemplates';
 import { Button } from '@/components/liquikit/button';
 import AppLayout, { type SharedProps } from '@/Layouts/AppLayout';
 import { resolveTheme } from '@/lib/dresscode-theme';
@@ -206,138 +207,15 @@ export default function CashFlowIndex({
                     </div>
                 </div>
 
-                {/* Formal Cash Flow Statement Template + Export (Excel, Word, PDF) */}
-                <div className="coffee-card overflow-hidden rounded-[10px] p-5">
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <h3 className="dc-h text-xl text-foreground">
-                                Formal Cash Flow Statement
-                            </h3>
-                            <p className="text-xs text-muted-foreground">
-                                Export directly to Excel (.xls), Word Document (.doc), or PDF.
-                            </p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <a
-                                href={`/cash-flow/export/excel?from_date=${fromDate}&to_date=${toDate}`}
-                                className="inline-flex items-center gap-1.5 rounded-[6px] border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:bg-dc-highlight/60 hover:text-primary"
-                            >
-                                <FileSpreadsheet className="size-3.5 text-emerald-700" />
-                                Export Excel
-                            </a>
-                            <a
-                                href={`/cash-flow/export/doc?from_date=${fromDate}&to_date=${toDate}`}
-                                className="inline-flex items-center gap-1.5 rounded-[6px] border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:bg-dc-highlight/60 hover:text-primary"
-                            >
-                                <FileText className="size-3.5 text-primary" />
-                                Export Word
-                            </a>
-                            <a
-                                href={`/cash-flow/export/pdf?from_date=${fromDate}&to_date=${toDate}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1.5 rounded-[6px] bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90"
-                            >
-                                <Printer className="size-3.5" />
-                                Export PDF
-                            </a>
-                        </div>
-                    </div>
-
-                    <div className="overflow-hidden rounded-[10px] border border-border bg-card">
-                        <div className="bg-primary px-5 py-3.5 text-primary-foreground">
-                            <div className="dc-h text-center text-2xl tracking-wide">
-                                Cash Flow Statement
-                            </div>
-                            <div className="mt-1 flex justify-between text-xs italic text-white/85">
-                                <span>
-                                    {shopSettings.shop_name} · Figures in {shopSettings.currency_code}
-                                </span>
-                                <span>
-                                    {statement.from_date} to {statement.to_date}
-                                </span>
-                            </div>
-                        </div>
-
-                        <div className="divide-y divide-border/70 text-xs sm:text-sm">
-                            <div className="px-5 py-2.5 font-bold text-foreground">
-                                Operating Activities
-                            </div>
-                            <StatementRow
-                                label="Cash Received from Sales"
-                                value={statement.operating.sales_received}
-                                sym={sym}
-                                indent
-                            />
-                            <StatementRow
-                                label="Customer Refunds Paid"
-                                value={statement.operating.refunds_paid}
-                                sym={sym}
-                                indent
-                            />
-                            <StatementRow
-                                label="Operating Expenses Paid"
-                                value={statement.operating.expenses_paid}
-                                sym={sym}
-                                indent
-                            />
-                            <StatementRow
-                                label="Inventory & Packaging Stock Paid"
-                                value={statement.operating.stock_paid}
-                                sym={sym}
-                                indent
-                            />
-                            <StatementRow
-                                label="Cash Flow from Operating Activities"
-                                value={statement.operating.net}
-                                sym={sym}
-                                bold
-                                bg="bg-background/70"
-                            />
-
-                            <div className="px-5 py-2.5 font-bold text-foreground">
-                                Financing Activities
-                            </div>
-                            <StatementRow
-                                label="Owner Contributions"
-                                value={statement.financing.owner_contributions}
-                                sym={sym}
-                                indent
-                            />
-                            <StatementRow
-                                label="Owner Withdrawals"
-                                value={statement.financing.owner_withdrawals}
-                                sym={sym}
-                                indent
-                            />
-                            <StatementRow
-                                label="Cash Flow from Financing Activities"
-                                value={statement.financing.net}
-                                sym={sym}
-                                bold
-                                bg="bg-background/70"
-                            />
-
-                            <StatementRow
-                                label="Beginning Cash Balance"
-                                value={statement.beginning_cash_balance}
-                                sym={sym}
-                            />
-                            <StatementRow
-                                label="Change in Cash"
-                                value={statement.change_in_cash}
-                                sym={sym}
-                            />
-                            <StatementRow
-                                label="Ending Cash Balance"
-                                value={statement.ending_cash_balance}
-                                sym={sym}
-                                bold
-                                bg="dc-band border-t-2 border-primary"
-                            />
-                        </div>
-                    </div>
-                </div>
+                {/* Cash Flow Statement & Selectable Templates Dropdown */}
+                <CashFlowTemplates
+                    statement={statement}
+                    shopName={shopSettings.shop_name}
+                    currencyCode={shopSettings.currency_code}
+                    sym={sym}
+                    fromDate={fromDate}
+                    toDate={toDate}
+                />
 
                 {/* Account Cards */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -370,91 +248,6 @@ export default function CashFlowIndex({
                         </div>
                     ))}
                 </div>
-
-                {/* Manual Entry */}
-                {isOwner && (
-                    <div className="coffee-card rounded-[10px] p-5">
-                        <h3 className="dc-h text-xl text-foreground">
-                            Record Owner Contribution, Withdrawal, or Transfer
-                        </h3>
-                        <p className="text-xs text-muted-foreground">
-                            These movements update account balances and drawer cash without affecting Operating Profit.
-                        </p>
-                        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                            <select
-                                value={manualType}
-                                onChange={(e) =>
-                                    setManualType(
-                                        e.target.value as
-                                            | 'owner_contribution'
-                                            | 'owner_withdrawal'
-                                            | 'transfer',
-                                    )
-                                }
-                                className="coffee-input rounded-[6px] px-3 py-2 text-xs"
-                            >
-                                <option value="transfer">Internal Transfer</option>
-                                <option value="owner_contribution">Owner Contribution (+)</option>
-                                <option value="owner_withdrawal">Owner Withdrawal (-)</option>
-                            </select>
-                            <input
-                                type="date"
-                                value={manualDate}
-                                onChange={(e) => setManualDate(e.target.value)}
-                                className="coffee-input rounded-[6px] px-3 py-2 text-xs"
-                            />
-                            <input
-                                type="number"
-                                step="0.01"
-                                placeholder={`Amount (${sym})`}
-                                value={manualAmount}
-                                onChange={(e) => setManualAmount(e.target.value)}
-                                className="coffee-input rounded-[6px] px-3 py-2 text-xs"
-                            />
-                            <select
-                                value={fromAccountId}
-                                onChange={(e) => setFromAccountId(Number(e.target.value))}
-                                className="coffee-input rounded-[6px] px-3 py-2 text-xs"
-                            >
-                                {accounts.map((a) => (
-                                    <option key={a.id} value={a.id}>
-                                        {manualType === 'transfer' ? `From: ${a.name}` : a.name}
-                                    </option>
-                                ))}
-                            </select>
-                            {manualType === 'transfer' ? (
-                                <select
-                                    value={toAccountId}
-                                    onChange={(e) => setToAccountId(Number(e.target.value))}
-                                    className="coffee-input rounded-[6px] px-3 py-2 text-xs"
-                                >
-                                    {accounts.map((a) => (
-                                        <option key={a.id} value={a.id}>
-                                            To: {a.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            ) : (
-                                <input
-                                    type="text"
-                                    placeholder="Description / Note"
-                                    value={manualDesc}
-                                    onChange={(e) => setManualDesc(e.target.value)}
-                                    className="coffee-input rounded-[6px] px-3 py-2 text-xs"
-                                />
-                            )}
-                            <Button
-                                variant="prominent"
-                                tint={theme.primaryHex}
-                                size="small"
-                                disabled={!manualAmount || Number(manualAmount) <= 0}
-                                onClick={submitManual}
-                            >
-                                Save Movement
-                            </Button>
-                        </div>
-                    </div>
-                )}
 
                 {/* Movement Ledger */}
                 <div className="coffee-card rounded-[10px] p-5">

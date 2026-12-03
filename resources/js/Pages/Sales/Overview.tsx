@@ -146,6 +146,7 @@ export default function SalesOverview({
     const [showClearWarning, setShowClearWarning] = useState(false);
     const [clearReason, setClearReason] = useState('');
     const [clearing, setClearing] = useState(false);
+    const [showDatePicker, setShowDatePicker] = useState(view === 'day' && filters.date !== today);
     const [salesOpen, setSalesOpen] = useState(false);
     const [expensesOpen, setExpensesOpen] = useState(false);
 
@@ -253,88 +254,29 @@ export default function SalesOverview({
                         <div className="flex flex-wrap items-center gap-2.5">
                             <SegmentedControl
                                 options={[
+                                    { value: 'today', label: 'Today' },
                                     { value: 'day', label: 'Selected Date' },
                                     { value: 'range', label: 'Date Range' },
                                     { value: 'month', label: 'Month' },
                                     { value: 'year', label: 'Year' },
                                 ]}
-                                value={view}
-                                onValueChange={(v) =>
-                                    navigate(v as 'day' | 'range' | 'month' | 'year')
-                                }
+                                value={view === 'day' && date === today && !showDatePicker ? 'today' : view}
+                                onValueChange={(v) => {
+                                    if (v === 'today') {
+                                        setShowDatePicker(false);
+                                        setDate(today);
+                                        navigate('day', { date: today });
+                                    } else if (v === 'day') {
+                                        setShowDatePicker(true);
+                                        if (view !== 'day') {
+                                            navigate('day', { date });
+                                        }
+                                    } else {
+                                        setShowDatePicker(false);
+                                        navigate(v as 'range' | 'month' | 'year');
+                                    }
+                                }}
                             />
-
-                            {view === 'day' && (
-                                <ProfitCalendar date={date} onSelect={value => { setDate(value); navigate('day', { date: value }); }} />
-                            )}
-
-                            {view === 'range' && (
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                    <input
-                                        type="date"
-                                        value={fromDate}
-                                        onChange={(e) => {
-                                            setFromDate(e.target.value);
-                                            navigate('range', { from_date: e.target.value });
-                                        }}
-                                        className="coffee-input rounded-xl px-2.5 py-1.5 text-xs"
-                                    />
-                                    <span className="text-xs text-muted-foreground">to</span>
-                                    <input
-                                        type="date"
-                                        value={toDate}
-                                        onChange={(e) => {
-                                            setToDate(e.target.value);
-                                            navigate('range', { to_date: e.target.value });
-                                        }}
-                                        className="coffee-input rounded-xl px-2.5 py-1.5 text-xs"
-                                    />
-                                    {[3, 7, 15, 30].map((d) => (
-                                        <button
-                                            key={d}
-                                            type="button"
-                                            onClick={() => applyPresetDays(d)}
-                                            className="rounded-lg border border-border bg-white/75 px-2.5 py-1.5 text-[11px] font-semibold text-foreground transition hover:bg-white"
-                                        >
-                                            {d}d
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-
-                            {view === 'month' && (
-                                <select
-                                    value={month}
-                                    onChange={(e) => {
-                                        setMonth(e.target.value);
-                                        navigate('month', { month: e.target.value });
-                                    }}
-                                    className="coffee-input rounded-xl px-3 py-1.5 text-xs"
-                                >
-                                    {availableMonths.map((ym) => (
-                                        <option key={ym} value={ym}>
-                                            {formatMonthLabel(ym)}
-                                        </option>
-                                    ))}
-                                </select>
-                            )}
-
-                            {view === 'year' && (
-                                <select
-                                    value={year}
-                                    onChange={(e) => {
-                                        setYear(e.target.value);
-                                        navigate('year', { year: e.target.value });
-                                    }}
-                                    className="coffee-input rounded-xl px-3 py-1.5 text-xs"
-                                >
-                                    {availableYears.map((y) => (
-                                        <option key={y} value={y}>
-                                            {y}
-                                        </option>
-                                    ))}
-                                </select>
-                            )}
 
                             {/* Compact Export Dropdown */}
                             <MenuRoot>
@@ -413,6 +355,152 @@ export default function SalesOverview({
                             )}
                         </div>
                     </div>
+
+                    {/* Large, Clearly Labeled Calendar / Period Picker Bar (matching Dashboard UI) */}
+                    {(view !== 'day' || showDatePicker || date !== today) && (
+                    <div className="mt-4 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-4">
+                        {view === 'day' && (
+                            <div className="flex flex-wrap items-end gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold uppercase tracking-wider text-primary">
+                                        Choose Calendar Date
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={date}
+                                        onChange={(e) => {
+                                            setDate(e.target.value);
+                                            setShowDatePicker(true);
+                                            navigate('day', { date: e.target.value });
+                                        }}
+                                        className="coffee-input mt-1.5 rounded-xl px-4 py-2.5 text-base font-bold text-foreground"
+                                    />
+                                </div>
+                                {date !== today && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setDate(today);
+                                            setShowDatePicker(false);
+                                            navigate('day', { date: today });
+                                        }}
+                                        className="mb-0.5 cursor-pointer rounded-xl bg-primary px-3.5 py-2.5 text-xs font-bold text-primary-foreground transition hover:bg-primary/90"
+                                    >
+                                        Jump to Today
+                                    </button>
+                                )}
+                                <p className="pb-2 text-sm text-muted-foreground">
+                                    Pick any single day to review that date’s sales, products sold, and operating expenses.
+                                </p>
+                            </div>
+                        )}
+
+                        {view === 'range' && (
+                            <div className="flex flex-wrap items-end gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold uppercase tracking-wider text-primary">
+                                        From Date
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={fromDate}
+                                        onChange={(e) => {
+                                            setFromDate(e.target.value);
+                                            navigate('range', { from_date: e.target.value });
+                                        }}
+                                        className="coffee-input mt-1.5 rounded-xl px-4 py-2.5 text-base font-bold text-foreground"
+                                    />
+                                </div>
+                                <span className="pb-2.5 text-sm font-bold text-muted-foreground">
+                                    to
+                                </span>
+                                <div>
+                                    <label className="block text-xs font-bold uppercase tracking-wider text-primary">
+                                        To Date
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={toDate}
+                                        onChange={(e) => {
+                                            setToDate(e.target.value);
+                                            navigate('range', { to_date: e.target.value });
+                                        }}
+                                        className="coffee-input mt-1.5 rounded-xl px-4 py-2.5 text-base font-bold text-foreground"
+                                    />
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 pb-1">
+                                    {[3, 7, 15, 30].map((d) => (
+                                        <button
+                                            key={d}
+                                            type="button"
+                                            onClick={() => applyPresetDays(d)}
+                                            className="cursor-pointer rounded-xl border border-border bg-white px-3 py-2 text-xs font-bold text-foreground transition hover:border-primary hover:text-primary"
+                                        >
+                                            Last {d} Days
+                                        </button>
+                                    ))}
+                                </div>
+                                <p className="w-full text-xs text-muted-foreground">
+                                    Select a start and end date to inspect total sales, products sold, and expenses across a custom range.
+                                </p>
+                            </div>
+                        )}
+
+                        {view === 'month' && (
+                            <div className="flex flex-wrap items-end gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold uppercase tracking-wider text-primary">
+                                        Choose Month
+                                    </label>
+                                    <select
+                                        value={month}
+                                        onChange={(e) => {
+                                            setMonth(e.target.value);
+                                            navigate('month', { month: e.target.value });
+                                        }}
+                                        className="coffee-input mt-1.5 rounded-xl px-4 py-2.5 text-base font-bold text-foreground"
+                                    >
+                                        {availableMonths.map((ym) => (
+                                            <option key={ym} value={ym}>
+                                                {formatMonthLabel(ym)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <p className="pb-2 text-sm text-muted-foreground">
+                                    Review monthly net sales, cost of goods sold, and operating expenses.
+                                </p>
+                            </div>
+                        )}
+
+                        {view === 'year' && (
+                            <div className="flex flex-wrap items-end gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold uppercase tracking-wider text-primary">
+                                        Choose Year
+                                    </label>
+                                    <select
+                                        value={year}
+                                        onChange={(e) => {
+                                            setYear(e.target.value);
+                                            navigate('year', { year: e.target.value });
+                                        }}
+                                        className="coffee-input mt-1.5 rounded-xl px-4 py-2.5 text-base font-bold text-foreground"
+                                    >
+                                        {availableYears.map((y) => (
+                                            <option key={y} value={y}>
+                                                {y}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <p className="pb-2 text-sm text-muted-foreground">
+                                    Review full-year sales performance, profit, and expenses.
+                                </p>
+                            </div>
+                        )}
+                    </div>
+                    )}
 
                     <div className="mt-5 grid gap-3 lg:grid-cols-[1.4fr_1fr]">
                     <div
@@ -749,7 +837,7 @@ export default function SalesOverview({
                                 <Receipt className="size-4 text-primary" />
                                 Operating Expenses ({summary.included_expenses.length})
                             </button>
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-2.5">
                                 <button
                                     type="button"
                                     onClick={() => setExpensesOpen((prev) => !prev)}
@@ -757,6 +845,12 @@ export default function SalesOverview({
                                 >
                                     {expensesOpen ? 'Hide' : 'Show'}
                                 </button>
+                                <Link
+                                    href="/expenses?tab=unpaid"
+                                    className="rounded-lg bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 transition hover:bg-amber-200"
+                                >
+                                    View Unpaid
+                                </Link>
                                 <Link
                                     href={`/expenses?period=${view}&date=${filters.from_date}&end=${filters.to_date}`}
                                     className="text-xs font-semibold text-primary hover:underline"

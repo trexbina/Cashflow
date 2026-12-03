@@ -11,6 +11,7 @@ import {
     Shield,
     ShieldCheck,
     ShoppingBag,
+    Target,
     Trash2,
     User as UserIcon,
     UserPlus,
@@ -180,6 +181,16 @@ const FINANCE_SUBMENUS = [
         ),
     },
     {
+        href: '/budgets',
+        label: 'Budgets',
+        isActive: (url: string) => url.startsWith('/budgets'),
+        renderIcon: () => (
+            <SpringIcon>
+                <Target className="size-4 text-muted-foreground" />
+            </SpringIcon>
+        ),
+    },
+    {
         href: '/analytics',
         label: 'Analytics',
         isActive: (url: string) => url.startsWith('/analytics'),
@@ -238,6 +249,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     const isFinanceRoute =
         currentUrl.startsWith('/expenses') ||
         currentUrl.startsWith('/cash-flow') ||
+        currentUrl.startsWith('/budgets') ||
         currentUrl.startsWith('/analytics');
     const isEmployeesRoute = currentUrl.startsWith('/employees');
     const currentEmployeeTab = new URLSearchParams(queryString ?? '').get('tab') ?? 'directory';
@@ -824,18 +836,22 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                     </p>
                                 </div>
 
-                                <div className="flex flex-wrap items-center gap-3">
+                                <div className="flex flex-wrap items-center gap-2">
                                     <Link
                                         href="/history"
-                                        className="hidden items-center gap-2 rounded-[6px] border border-border bg-card/75 px-3.5 py-2 text-xs text-muted-foreground backdrop-blur-md transition hover:border-primary/40 hover:bg-card hover:text-foreground md:inline-flex"
+                                        className="hidden h-9 items-center gap-2 rounded-full border border-white/50 bg-white/35 px-3.5 text-xs font-medium text-foreground/75 backdrop-blur-md transition hover:bg-white/60 hover:text-foreground dark:border-white/10 dark:bg-white/5 md:inline-flex"
                                     >
-                                        <Search className="size-3.5 text-primary" />
+                                        <Search className="size-3.5 text-primary/80" />
                                         <span>Search receipts or orders…</span>
                                     </Link>
 
                                     {/* User & Role Switcher */}
                                     <MenuRoot>
-                                        <MenuTrigger variant="glass" size="small">
+                                        <MenuTrigger
+                                            variant="clear"
+                                            size="small"
+                                            className="!h-9 !rounded-full !border !border-white/50 !bg-white/35 !px-3 !backdrop-blur-md hover:!bg-white/60 dark:!border-white/10 dark:!bg-white/5"
+                                        >
                                             <span className="inline-flex items-center gap-2 text-xs font-medium text-foreground">
                                                 <span className="flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
                                                     {user?.is_owner ? (
@@ -845,10 +861,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                                     )}
                                                 </span>
                                                 <span className="text-left leading-tight">
-                                                    <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">
+                                                    <span className="block text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
                                                         {user?.role ?? 'User'}
                                                     </span>
-                                                    <span className="block font-semibold text-foreground">
+                                                    <span className="block text-xs font-bold text-foreground">
                                                         {user?.name?.split(' (')[0] ?? 'Select User'}
                                                     </span>
                                                 </span>

@@ -1,10 +1,10 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import {
     AlertTriangle,
     ArrowRight,
     BarChart3,
     Calendar,
-    CheckCircle2,
     Coffee,
     LayoutDashboard,
     Package,
@@ -12,11 +12,13 @@ import {
     Receipt,
     ShoppingBag,
     Sparkles,
+    Target,
     TrendingDown,
     TrendingUp,
     Users,
     Wallet,
 } from 'lucide-react';
+import { useState } from 'react';
 import { Button } from '@/components/liquikit/button';
 import { SegmentedControl } from '@/components/liquikit/segmented-control';
 import AppLayout, { type SharedProps } from '@/Layouts/AppLayout';
@@ -24,9 +26,14 @@ import { resolveTheme } from '@/lib/dresscode-theme';
 import { fmtMoney } from '@/lib/format';
 
 interface Props {
-    period: 'today' | 'month' | 'year';
+    period: 'today' | 'date' | 'range' | 'month' | 'year';
     periodLabel: string;
     today: string;
+    filters: {
+        date: string;
+        from_date: string;
+        to_date: string;
+    };
     summary: {
         net_sales: number;
         gross_sales: number;
@@ -98,11 +105,40 @@ interface Props {
         items_count: number;
         items_summary: string;
     }>;
+    monthlyBudget: {
+        month: string;
+        month_label: string;
+        total_budget: number;
+        total_spent: number;
+        total_remaining: number;
+        percent_used: number;
+        status: 'not_set' | 'on_track' | 'near_limit' | 'over_budget';
+        headline: string;
+        over_budget_count: number;
+        near_limit_count: number;
+        total_unbudgeted_spent: number;
+        items: Array<{
+            id: number;
+            name: string;
+            amount: number;
+            spent: number;
+            remaining: number;
+            percent_used: number;
+            status: 'on_track' | 'near_limit' | 'over_budget';
+        }>;
+    };
+    unpaidExpenses: {
+        count: number;
+        total_amount: number;
+        overdue_count: number;
+    };
 }
 
 export default function DashboardIndex({
     period,
     periodLabel,
+    today,
+    filters,
     summary,
     cash,
     inventory,
@@ -110,8 +146,10 @@ export default function DashboardIndex({
     last7Days,
     forecast,
     recentSales,
+    monthlyBudget,
+    unpaidExpenses,
 }: Props) {
-    const { auth, shopSettings, activeShift } = usePage<SharedProps>().props;
+    const { auth, shopSettings } = usePage<SharedProps>().props;
     const sym = shopSettings.currency_symbol;
     const theme = resolveTheme(shopSettings.ui_theme);
 
@@ -119,8 +157,34 @@ export default function DashboardIndex({
     const isLoss = summary.operating_profit < 0;
     const maxDaySales = Math.max(1, ...last7Days.map((d) => d.sales));
 
-    const switchPeriod = (next: string) => {
-        router.get('/dashboard', { period: next }, { preserveState: true, preserveScroll: true });
+    const [selectedDate, setSelectedDate] = useState(filters.date);
+    const [fromDate, setFromDate] = useState(filters.from_date);
+    const [toDate, setToDate] = useState(filters.to_date);
+
+    const navigateDashboard = (
+        nextPeriod: string,
+        overrides?: { date?: string; from_date?: string; to_date?: string },
+    ) => {
+        router.get(
+            '/dashboard',
+            {
+                period: nextPeriod,
+                date: overrides?.date ?? selectedDate,
+                from_date: overrides?.from_date ?? fromDate,
+                to_date: overrides?.to_date ?? toDate,
+            },
+            { preserveState: true, preserveScroll: true },
+        );
+    };
+
+    const applyRangePreset = (days: number) => {
+        const end = new Date(`${today}T00:00:00`);
+        const start = new Date(end);
+        start.setDate(end.getDate() - (days - 1));
+        const isoStart = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+        setFromDate(isoStart);
+        setToDate(today);
+        navigateDashboard('range', { from_date: isoStart, to_date: today });
     };
 
     return (
@@ -141,16 +205,6 @@ export default function DashboardIndex({
                                     <Calendar className="size-4" />
                                     {period === 'today' ? 'Date:' : 'Period:'} {periodLabel}
                                 </span>
-                                {activeShift ? (
-                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 sm:text-sm">
-                                        <CheckCircle2 className="size-4" />
-                                        Shift Open: {activeShift.shift_label}
-                                    </span>
-                                ) : (
-                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900 sm:text-sm">
-                                        No Open Shift
-                                    </span>
-                                )}
                             </div>
                             <p className="mt-1.5 text-sm font-medium text-muted-foreground sm:text-base">
                                 Complete overview of sales, profit, cash available, inventory health, and sales forecast for{' '}
@@ -162,14 +216,92 @@ export default function DashboardIndex({
                             <SegmentedControl
                                 options={[
                                     { value: 'today', label: 'Today' },
+                                    { value: 'date', label: 'Select Date' },
+                                    { value: 'range', label: 'Date Range' },
                                     { value: 'month', label: 'This Month' },
                                     { value: 'year', label: 'This Year' },
                                 ]}
                                 value={period}
-                                onValueChange={switchPeriod}
+                                onValueChange={(v) => navigateDashboard(v)}
                             />
                         </div>
                     </div>
+
+                    {/* Large, Clearly Labeled Calendar Picker Bar for Select Date / Date Range */}
+                    {(period === 'date' || period === 'range') && (
+                        <div className="mt-4 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-4">
+                            {period === 'date' ? (
+                                <div className="flex flex-wrap items-end gap-3">
+                                    <div>
+                                        <label className="block text-xs font-bold uppercase tracking-wider text-primary">
+                                            Choose Calendar Date
+                                        </label>
+                                        <input
+                                            type="date"
+                                            value={selectedDate}
+                                            onChange={(e) => {
+                                                setSelectedDate(e.target.value);
+                                                navigateDashboard('date', { date: e.target.value });
+                                            }}
+                                            className="coffee-input mt-1.5 rounded-xl px-4 py-2.5 text-base font-bold text-foreground"
+                                        />
+                                    </div>
+                                    <p className="pb-2 text-sm text-muted-foreground">
+                                        Pick any single day to review that date’s sales, profit, and operating expenses.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="flex flex-wrap items-end gap-3">
+                                    <div>
+                                        <label className="block text-xs font-bold uppercase tracking-wider text-primary">
+                                            From Date
+                                        </label>
+                                        <input
+                                            type="date"
+                                            value={fromDate}
+                                            onChange={(e) => {
+                                                setFromDate(e.target.value);
+                                                navigateDashboard('range', { from_date: e.target.value });
+                                            }}
+                                            className="coffee-input mt-1.5 rounded-xl px-4 py-2.5 text-base font-bold text-foreground"
+                                        />
+                                    </div>
+                                    <span className="pb-2.5 text-sm font-bold text-muted-foreground">
+                                        to
+                                    </span>
+                                    <div>
+                                        <label className="block text-xs font-bold uppercase tracking-wider text-primary">
+                                            To Date
+                                        </label>
+                                        <input
+                                            type="date"
+                                            value={toDate}
+                                            onChange={(e) => {
+                                                setToDate(e.target.value);
+                                                navigateDashboard('range', { to_date: e.target.value });
+                                            }}
+                                            className="coffee-input mt-1.5 rounded-xl px-4 py-2.5 text-base font-bold text-foreground"
+                                        />
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-1.5 pb-1">
+                                        {[7, 15, 30].map((d) => (
+                                            <button
+                                                key={d}
+                                                type="button"
+                                                onClick={() => applyRangePreset(d)}
+                                                className="cursor-pointer rounded-xl border border-border bg-white px-3 py-2 text-xs font-bold text-foreground transition hover:border-primary hover:text-primary"
+                                            >
+                                                Last {d} Days
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <p className="w-full text-xs text-muted-foreground">
+                                        Select a start and end date to inspect total sales, profit, and expenses across a custom period.
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                     {/* Quick Action Shortcuts */}
                     <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border/70 pt-4">
@@ -205,6 +337,22 @@ export default function DashboardIndex({
                                 </span>
                             </Button>
                         </Link>
+                        <Link href="/budgets">
+                            <Button variant="glass" size="regular">
+                                <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
+                                    <Target className="size-4 text-primary" />
+                                    Monthly Budgets
+                                </span>
+                            </Button>
+                        </Link>
+                        <Link href="/expenses?tab=unpaid">
+                            <Button variant="glass" size="regular">
+                                <span className="inline-flex items-center gap-2 text-sm font-semibold text-amber-800">
+                                    <AlertTriangle className="size-4 text-amber-600" />
+                                    View Unpaid ({unpaidExpenses.count})
+                                </span>
+                            </Button>
+                        </Link>
                     </div>
                 </div>
 
@@ -215,10 +363,15 @@ export default function DashboardIndex({
                         href="/sales/overview"
                         className="coffee-card group rounded-[24px] p-6 transition hover:-translate-y-0.5"
                     >
-                        <div className="flex items-center justify-between">
+                        <div className="flex min-h-20 items-center justify-between gap-2">
                             <span className="text-base font-bold text-foreground">Total Sales</span>
-                            <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/12 text-primary">
-                                <ShoppingBag className="size-5" />
+                            <div className="size-20 shrink-0 overflow-hidden">
+                                <DotLottieReact
+                                    src="/lottie/Icon_Movement_Animation_v2.json"
+                                    loop
+                                    autoplay
+                                    className="size-full"
+                                />
                             </div>
                         </div>
                         <div className="dc-num mt-3 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
@@ -241,24 +394,34 @@ export default function DashboardIndex({
                                   : 'coffee-card'
                         }`}
                     >
-                        <div className="flex items-center justify-between">
-                            <span className="text-base font-bold text-foreground">Net Profit</span>
-                            <span
-                                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold uppercase ${
-                                    isGain
-                                        ? 'bg-emerald-600 text-white'
-                                        : isLoss
-                                          ? 'bg-rose-600 text-white'
-                                          : 'bg-slate-200 text-slate-800'
-                                }`}
-                            >
-                                {isGain ? (
-                                    <TrendingUp className="size-3.5" />
-                                ) : isLoss ? (
-                                    <TrendingDown className="size-3.5" />
-                                ) : null}
-                                {isGain ? 'Gain' : isLoss ? 'Loss' : 'Break-Even'}
-                            </span>
+                        <div className="flex min-h-20 items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-base font-bold text-foreground">Net Profit</span>
+                                <span
+                                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                                        isGain
+                                            ? 'bg-emerald-600 text-white'
+                                            : isLoss
+                                              ? 'bg-rose-600 text-white'
+                                              : 'bg-slate-200 text-slate-800'
+                                    }`}
+                                >
+                                    {isGain ? (
+                                        <TrendingUp className="size-3" />
+                                    ) : isLoss ? (
+                                        <TrendingDown className="size-3" />
+                                    ) : null}
+                                    {isGain ? 'Gain' : isLoss ? 'Loss' : 'Break-Even'}
+                                </span>
+                            </div>
+                            <div className="size-20 shrink-0 overflow-hidden">
+                                <DotLottieReact
+                                    src="/lottie/net.json"
+                                    loop
+                                    autoplay
+                                    className="size-full"
+                                />
+                            </div>
                         </div>
                         <div
                             className={`dc-num mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl ${
@@ -282,10 +445,15 @@ export default function DashboardIndex({
                         href="/cash-flow"
                         className="coffee-card group rounded-[24px] p-6 transition hover:-translate-y-0.5"
                     >
-                        <div className="flex items-center justify-between">
+                        <div className="flex min-h-20 items-center justify-between gap-2">
                             <span className="text-base font-bold text-foreground">Cash Available</span>
-                            <div className="flex size-11 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
-                                <Wallet className="size-5" />
+                            <div className="size-20 shrink-0 overflow-hidden">
+                                <DotLottieReact
+                                    src="/lottie/cashavailble.json"
+                                    loop
+                                    autoplay
+                                    className="size-full"
+                                />
                             </div>
                         </div>
                         <div className="dc-num mt-3 text-3xl font-extrabold tracking-tight text-emerald-700 sm:text-4xl">
@@ -307,24 +475,190 @@ export default function DashboardIndex({
                         </div>
                     </Link>
 
-                    {/* Card 4: Operating Expenses */}
-                    <Link
-                        href="/expenses"
-                        className="coffee-card group rounded-[24px] p-6 transition hover:-translate-y-0.5"
-                    >
-                        <div className="flex items-center justify-between">
-                            <span className="text-base font-bold text-foreground">Expenses</span>
-                            <div className="flex size-11 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
-                                <Receipt className="size-5" />
+                    {/* Card 4: Operating Expenses + Unpaid Quick Link */}
+                    <div className="coffee-card flex flex-col justify-between rounded-[24px] p-6 transition hover:-translate-y-0.5">
+                        <Link href="/expenses" className="block">
+                            <div className="flex min-h-20 items-center justify-between gap-2">
+                                <span className="text-base font-bold text-foreground">Expenses</span>
+                                <div className="size-20 shrink-0 overflow-hidden">
+                                    <DotLottieReact
+                                        src="/lottie/expenses.json"
+                                        loop
+                                        autoplay
+                                        className="size-full"
+                                    />
+                                </div>
+                            </div>
+                            <div className="dc-num mt-3 text-3xl font-extrabold tracking-tight text-rose-600 sm:text-4xl">
+                                {fmtMoney(summary.operating_expenses, sym)}
+                            </div>
+                            <div className="mt-2 text-sm font-medium text-muted-foreground">
+                                {summary.expense_count} expense item{summary.expense_count === 1 ? '' : 's'} in {periodLabel}
+                            </div>
+                        </Link>
+                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-xs">
+                            <span
+                                className={`font-semibold ${
+                                    unpaidExpenses.count > 0 ? 'text-amber-800' : 'text-emerald-700'
+                                }`}
+                            >
+                                {unpaidExpenses.count > 0
+                                    ? `${unpaidExpenses.count} unpaid (${fmtMoney(unpaidExpenses.total_amount, sym)})`
+                                    : 'All bills paid'}
+                            </span>
+                            <Link
+                                href="/expenses?tab=unpaid"
+                                className="font-bold text-primary hover:underline"
+                            >
+                                View Unpaid →
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+
+                {/* 2b. Monthly Budget Status Pane ("What Happened" Overview) */}
+                <div
+                    className={`coffee-card rounded-[24px] border p-6 ${
+                        monthlyBudget.status === 'over_budget'
+                            ? 'border-rose-300 bg-rose-50/70'
+                            : monthlyBudget.status === 'near_limit'
+                              ? 'border-amber-300 bg-amber-50/60'
+                              : 'border-border'
+                    }`}
+                >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <div className="flex flex-wrap items-center gap-2.5">
+                                <h2 className="inline-flex items-center gap-2 text-xl font-bold text-foreground">
+                                    <Target className="size-5 text-primary" />
+                                    Monthly Budget — {monthlyBudget.month_label}
+                                </h2>
+                                <span
+                                    className={`rounded-full px-3 py-0.5 text-xs font-bold uppercase ${
+                                        monthlyBudget.status === 'over_budget'
+                                            ? 'bg-rose-600 text-white'
+                                            : monthlyBudget.status === 'near_limit'
+                                              ? 'bg-amber-500 text-white'
+                                              : monthlyBudget.status === 'on_track'
+                                                ? 'bg-emerald-600 text-white'
+                                                : 'bg-slate-200 text-slate-800'
+                                    }`}
+                                >
+                                    {monthlyBudget.status === 'over_budget'
+                                        ? 'Over Budget'
+                                        : monthlyBudget.status === 'near_limit'
+                                          ? 'Near Limit'
+                                          : monthlyBudget.status === 'on_track'
+                                            ? 'On Track'
+                                            : 'Not Set'}
+                                </span>
+                            </div>
+                            <p className="mt-1 text-sm font-medium text-muted-foreground">
+                                {monthlyBudget.headline}
+                                {monthlyBudget.total_unbudgeted_spent > 0 &&
+                                    ` · Plus ${fmtMoney(monthlyBudget.total_unbudgeted_spent, sym)} in unbudgeted expenses.`}
+                            </p>
+                        </div>
+
+                        <Link
+                            href="/budgets"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-primary/12 px-4 py-2 text-sm font-bold text-primary transition hover:bg-primary/20"
+                        >
+                            {monthlyBudget.items.length === 0 ? 'Set Monthly Budget' : 'Manage Budgets'}
+                            <ArrowRight className="size-4" />
+                        </Link>
+                    </div>
+
+                    {monthlyBudget.items.length > 0 && (
+                        <div className="mt-4 space-y-4">
+                            {/* Overall progress bar */}
+                            <div>
+                                <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                                    <div>
+                                        <span className="dc-num text-2xl font-extrabold text-foreground">
+                                            {fmtMoney(monthlyBudget.total_spent, sym)}
+                                        </span>
+                                        <span className="ml-1.5 font-medium text-muted-foreground">
+                                            spent of{' '}
+                                            <strong className="text-foreground">
+                                                {fmtMoney(monthlyBudget.total_budget, sym)}
+                                            </strong>{' '}
+                                            ({monthlyBudget.percent_used}%)
+                                        </span>
+                                    </div>
+                                    <span
+                                        className={`dc-num text-sm font-bold ${
+                                            monthlyBudget.total_remaining < 0
+                                                ? 'text-rose-700'
+                                                : 'text-emerald-700'
+                                        }`}
+                                    >
+                                        {monthlyBudget.total_remaining < 0
+                                            ? `Over by ${fmtMoney(Math.abs(monthlyBudget.total_remaining), sym)}`
+                                            : `${fmtMoney(monthlyBudget.total_remaining, sym)} remaining`}
+                                    </span>
+                                </div>
+                                <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-slate-200/80">
+                                    <div
+                                        className={`h-full rounded-full transition-all duration-300 ${
+                                            monthlyBudget.status === 'over_budget'
+                                                ? 'bg-rose-600'
+                                                : monthlyBudget.status === 'near_limit'
+                                                  ? 'bg-amber-500'
+                                                  : 'bg-emerald-600'
+                                        }`}
+                                        style={{
+                                            width: `${Math.min(100, monthlyBudget.percent_used)}%`,
+                                        }}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Top category mini-cards */}
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                {monthlyBudget.items.slice(0, 4).map((b) => (
+                                    <div
+                                        key={b.id}
+                                        className="rounded-2xl border border-border bg-white/75 p-3.5"
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="truncate text-sm font-bold text-foreground">
+                                                {b.name}
+                                            </span>
+                                            <span
+                                                className={`shrink-0 text-xs font-extrabold ${
+                                                    b.status === 'over_budget'
+                                                        ? 'text-rose-600'
+                                                        : b.status === 'near_limit'
+                                                          ? 'text-amber-700'
+                                                          : 'text-emerald-700'
+                                                }`}
+                                            >
+                                                {b.percent_used}%
+                                            </span>
+                                        </div>
+                                        <div className="dc-num mt-1 text-xs font-semibold text-muted-foreground">
+                                            {fmtMoney(b.spent, sym)} / {fmtMoney(b.amount, sym)}
+                                        </div>
+                                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                                            <div
+                                                className={`h-full rounded-full ${
+                                                    b.status === 'over_budget'
+                                                        ? 'bg-rose-600'
+                                                        : b.status === 'near_limit'
+                                                          ? 'bg-amber-500'
+                                                          : 'bg-emerald-600'
+                                                }`}
+                                                style={{
+                                                    width: `${Math.min(100, b.percent_used)}%`,
+                                                }}
+                                            />
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
                         </div>
-                        <div className="dc-num mt-3 text-3xl font-extrabold tracking-tight text-rose-600 sm:text-4xl">
-                            {fmtMoney(summary.operating_expenses, sym)}
-                        </div>
-                        <div className="mt-2 text-sm font-medium text-muted-foreground">
-                            {summary.expense_count} expense item{summary.expense_count === 1 ? '' : 's'} in {periodLabel}
-                        </div>
-                    </Link>
+                    )}
                 </div>
 
                 {/* 3. Visual 7-Day Sales Trend + Predictive Sales Estimate */}
