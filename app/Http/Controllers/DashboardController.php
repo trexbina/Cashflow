@@ -78,10 +78,16 @@ class DashboardController extends Controller
         $accounts = collect($cashFlowAccounts)->map(fn ($acc) => [
             'id' => $acc['id'],
             'name' => $acc['name'],
+            'account_holder_name' => $acc['account_holder_name'] ?? null,
+            'account_number' => $acc['account_number'] ?? null,
             'type' => $acc['type'],
+            'opening_balance' => round((float) ($acc['opening_balance'] ?? 0), 2),
+            'money_in' => round((float) ($acc['money_in'] ?? 0), 2),
+            'money_out' => round((float) ($acc['money_out'] ?? 0), 2),
             'balance' => round((float) ($acc['closing_balance'] ?? $acc['current_balance'] ?? $acc['ending_balance'] ?? 0), 2),
         ])->values();
 
+        $totalBeginningCash = round((float) $accounts->sum('opening_balance'), 2);
         $totalCashAvailable = round((float) $accounts->sum('balance'), 2);
 
         $inventoryItems = InventoryItem::where('is_active', true)->get();
@@ -198,9 +204,11 @@ class DashboardController extends Controller
                 'top_products' => collect($summary['top_by_quantity'] ?? [])->take(5)->values(),
             ],
             'cash' => [
+                'beginning_balance' => $totalBeginningCash,
                 'total_available' => $totalCashAvailable,
                 'money_in' => round((float) ($summary['consolidated_cash_in'] ?? 0), 2),
                 'money_out' => round((float) ($summary['consolidated_cash_out'] ?? 0), 2),
+                'net_cash_flow' => round((float) ($summary['net_cash_flow'] ?? 0), 2),
                 'accounts' => $accounts,
             ],
             'inventory' => [

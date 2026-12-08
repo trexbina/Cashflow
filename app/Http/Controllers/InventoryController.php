@@ -27,8 +27,13 @@ class InventoryController extends Controller
 {
     public function __construct(private InventoryService $inventoryService) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
+        $user = $request->user() ?? Auth::user();
+        if (! $user || ! $user->hasPermission('can_access_inventory')) {
+            return redirect()->route('sales.index')->with('error', 'You do not have permission to access Inventory.');
+        }
+
         $activeTab = $request->string('tab')->toString() ?: 'receive';
         $items = InventoryItem::where('is_active', true)
             ->orderBy('kind')

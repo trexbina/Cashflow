@@ -256,6 +256,19 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     const isRecycleRoute = currentUrl.startsWith('/recycle');
     const isSettingsRoute = currentUrl.startsWith('/settings');
     const user = auth.user;
+    const isOwner = Boolean(user?.is_owner);
+    const perms = user?.permissions ?? {};
+    const canAccessPos = isOwner || Boolean(perms.can_access_pos);
+    const canViewSalesOverview = isOwner || Boolean(perms.can_view_sales_overview);
+    const canViewHistory = isOwner || Boolean(perms.can_view_history);
+    const canAccessInventory = isOwner || Boolean(perms.can_access_inventory);
+    const canAccessFinance = isOwner || Boolean(perms.can_access_finance);
+    const visibleSalesSubmenus = SALES_SUBMENUS.filter((sub) => {
+        if (sub.href === '/') return canAccessPos;
+        if (sub.href === '/sales/overview') return canViewSalesOverview;
+        if (sub.href === '/history') return canViewHistory;
+        return true;
+    });
     const activeTheme = resolveTheme(shopSettings.ui_theme);
 
     const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
@@ -392,6 +405,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                     </div>
 
                                     {/* 1. Sales Side Flyout Menu (Sales POS + Order History) */}
+                                    {visibleSalesSubmenus.length > 0 && (
                                     <div className="shrink-0">
                                         <MenuRoot>
                                             <AnimateIcon animateOnHover>
@@ -434,7 +448,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                             <MenuPopup side="right" align="start" sideOffset={14}>
                                                 <MenuGroup>
                                                     <MenuGroupLabel>Sales & Front of House</MenuGroupLabel>
-                                                    {SALES_SUBMENUS.map((sub) => {
+                                                    {visibleSalesSubmenus.map((sub) => {
                                                         const active = sub.isActive(currentUrl);
                                                         return (
                                                             <AnimateIcon key={sub.href} animateOnHover>
@@ -458,8 +472,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                             </MenuPopup>
                                         </MenuRoot>
                                     </div>
+                                    )}
 
                                     {/* 2. Inventory Side Flyout Menu with Animated Layers + Chevron */}
+                                    {canAccessInventory && (
                                     <div className="shrink-0">
                                         <MenuRoot>
                                             <AnimateIcon animateOnHover>
@@ -532,8 +548,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                             </MenuPopup>
                                         </MenuRoot>
                                     </div>
+                                    )}
 
                                     {/* 3. Finance Side Flyout Menu (Expenses + Cash Flow + Analytics) */}
+                                    {canAccessFinance && (
                                     <div className="shrink-0">
                                         <MenuRoot>
                                             <AnimateIcon animateOnHover>
@@ -600,6 +618,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                                             </MenuPopup>
                                         </MenuRoot>
                                     </div>
+                                    )}
 
                                     {/* 4. Employee & User Management Side Flyout Menu with Animated Users Icon */}
                                     {user?.is_owner && (

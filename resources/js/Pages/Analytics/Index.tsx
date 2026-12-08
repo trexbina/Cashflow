@@ -57,6 +57,16 @@ interface Summary {
         gross_profit: number;
         sale_count: number;
     }>;
+    hourly_breakdown?: Array<{
+        hour: number;
+        label: string;
+        net_sales: number;
+    }>;
+    monthly_breakdown?: Array<{
+        month: number;
+        label: string;
+        net_sales: number;
+    }>;
 }
 
 interface Props {
@@ -123,18 +133,37 @@ export default function AnalyticsIndex({
         );
     }
 
-    // Build smooth spline points from daily_breakdown (or gentle baseline curve if empty)
-    const chartPoints =
-        summary.daily_breakdown.length >= 2
-            ? summary.daily_breakdown.map((d) => ({ label: d.date.slice(5), value: d.net_sales }))
-            : [
-                  { label: '09:00', value: Math.round(summary.net_sales * 0.15) },
-                  { label: '11:00', value: Math.round(summary.net_sales * 0.35) },
-                  { label: '13:00', value: Math.round(summary.net_sales * 0.28) },
-                  { label: '15:00', value: Math.round(summary.net_sales * 0.62) },
-                  { label: '17:00', value: Math.round(summary.net_sales * 0.44) },
-                  { label: '19:00', value: Math.round(summary.net_sales) },
-              ];
+    // Build smooth spline points:
+    // - Day/Shift: real hourly timestamps
+    // - Year: Jan–Dec monthly arrangement
+    // - Month/Custom: daily breakdown
+    const chartPoints = (() => {
+        if ((period === 'day' || period === 'shift') && summary.hourly_breakdown && summary.hourly_breakdown.length > 0) {
+            if (summary.hourly_breakdown.length === 1) {
+                return [
+                    { label: 'Open', value: 0 },
+                    { label: summary.hourly_breakdown[0].label, value: summary.hourly_breakdown[0].net_sales },
+                ];
+            }
+            return summary.hourly_breakdown.map((h) => ({ label: h.label, value: h.net_sales }));
+        }
+        if (period === 'year' && summary.monthly_breakdown && summary.monthly_breakdown.length > 0) {
+            return summary.monthly_breakdown.map((m) => ({ label: m.label, value: m.net_sales }));
+        }
+        if (summary.daily_breakdown.length >= 2) {
+            return summary.daily_breakdown.map((d) => ({ label: d.date.slice(5), value: d.net_sales }));
+        }
+        if (summary.daily_breakdown.length === 1) {
+            return [
+                { label: 'Start', value: 0 },
+                { label: summary.daily_breakdown[0].date.slice(5), value: summary.daily_breakdown[0].net_sales },
+            ];
+        }
+        return [
+            { label: summary.from_date.slice(5), value: 0 },
+            { label: summary.to_date.slice(5), value: 0 },
+        ];
+    })();
 
     return (
         <AppLayout>
@@ -172,6 +201,34 @@ export default function AnalyticsIndex({
                                     <option key={s.id} value={s.id}>
                                         {s.business_date} — {s.shift_label} ({s.status})
                                         {s.is_revised ? ' [Revised]' : ''}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
+                        {period === 'month' && (
+                            <input
+                                type="month"
+                                value={fromDate.slice(0, 7)}
+                                onChange={(e) => {
+                                    const ym = e.target.value;
+                                    if (ym) {
+                                        router.get('/analytics', { period: 'month', month: ym });
+                                    }
+                                }}
+                                className="coffee-input rounded-[6px] px-3 py-1.5 text-xs"
+                            />
+                        )}
+                        {period === 'year' && (
+                            <select
+                                value={fromDate.slice(0, 4)}
+                                onChange={(e) => {
+                                    router.get('/analytics', { period: 'year', year: e.target.value });
+                                }}
+                                className="coffee-input rounded-[6px] px-3 py-1.5 text-xs"
+                            >
+                                {[2023, 2024, 2025, 2026, 2027].map((yr) => (
+                                    <option key={yr} value={String(yr)}>
+                                        {yr}
                                     </option>
                                 ))}
                             </select>
@@ -531,8 +588,8 @@ function CoffeeSplineChart({
 }) {
     const width = 620;
     const height = 210;
-    const padX = 24;
-    const padY = 26;
+    const padX = 28;
+    const padY = 30;
     const maxVal = Math.max(100, ...points.map((p) => p.value));
 
     const coords = points.map((p, i) => {
@@ -540,6 +597,11 @@ function CoffeeSplineChart({
         const y = height - padY - (p.value / maxVal) * (height - padY * 2);
         return { x, y, ...p };
     });
+
+    const peakIndex = coords.reduce((bestIdx, c, idx) => (c.value > coords[bestIdx].value ? idx : bestIdx), 0);
+    const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+    const activeIdx = selectedIdx !== null && selectedIdx < coords.length ? selectedIdx : peakIndex;
+    const active = coords[activeIdx] ?? coords[0];
 
     // Smooth cubic bezier path
     let linePath = `M ${coords[0].x} ${coords[0].y}`;
@@ -551,12 +613,18 @@ function CoffeeSplineChart({
     }
     const areaPath = `${linePath} L ${coords[coords.length - 1].x} ${height - padY} L ${coords[0].x} ${height - padY} Z`;
 
-    // Peak point badge
-    const peak = coords.reduce((best, c) => (c.value > best.value ? c : best), coords[0]);
+    const labelStep = coords.length > 12 ? Math.ceil(coords.length / 10) : 1;
+    const tooltipText = `${active.label} · ${symbol}${active.value.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    })}`;
+    const pillWidth = Math.max(96, tooltipText.length * 6.5 + 16);
+    const pillX = Math.min(width - pillWidth - 6, Math.max(6, active.x - pillWidth / 2));
+    const pillY = Math.max(2, active.y - 30);
 
     return (
         <div className="w-full overflow-x-auto">
-            <svg viewBox={`0 0 ${width} ${height + 16}`} className="h-56 w-full">
+            <svg viewBox={`0 0 ${width} ${height + 20}`} className="h-56 w-full select-none">
                 <defs>
                     <linearGradient id="coffeeArea" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stopColor={chartTheme.primary} stopOpacity="0.28" />
@@ -589,40 +657,73 @@ function CoffeeSplineChart({
                     strokeLinecap="round"
                 />
 
-                {/* Peak dot & pill */}
-                <circle cx={peak.x} cy={peak.y} r="5" fill={chartTheme.primary} stroke="#FFFFFF" strokeWidth="2.5" />
-                <rect
-                    x={Math.min(width - 96, Math.max(8, peak.x - 42))}
-                    y={Math.max(2, peak.y - 28)}
-                    width="84"
-                    height="20"
-                    rx="6"
-                    fill={chartTheme.pillBg}
+                {/* Vertical guide line for active point */}
+                <line
+                    x1={active.x}
+                    x2={active.x}
+                    y1={active.y}
+                    y2={height - padY}
+                    stroke={chartTheme.primary}
+                    strokeOpacity="0.3"
+                    strokeDasharray="3 3"
+                    strokeWidth="1.5"
                 />
+
+                {/* Interactive points (hover or click/press to inspect) */}
+                {coords.map((c, idx) => {
+                    const isSelected = idx === activeIdx;
+                    return (
+                        <g
+                            key={idx}
+                            className="cursor-pointer"
+                            onClick={() => setSelectedIdx(idx)}
+                            onMouseEnter={() => setSelectedIdx(idx)}
+                        >
+                            <circle cx={c.x} cy={c.y} r="14" fill="transparent" />
+                            <circle
+                                cx={c.x}
+                                cy={c.y}
+                                r={isSelected ? 5.5 : 3.5}
+                                fill={isSelected ? chartTheme.primary : '#FFFFFF'}
+                                stroke={chartTheme.primary}
+                                strokeWidth={isSelected ? 2.5 : 2}
+                            />
+                        </g>
+                    );
+                })}
+
+                {/* Active point tooltip pill */}
+                <rect x={pillX} y={pillY} width={pillWidth} height="22" rx="6" fill={chartTheme.pillBg} />
                 <text
-                    x={Math.min(width - 54, Math.max(50, peak.x))}
-                    y={Math.max(15, peak.y - 15)}
+                    x={pillX + pillWidth / 2}
+                    y={pillY + 14}
                     textAnchor="middle"
                     fontSize="10"
                     fontWeight="700"
                     fill={chartTheme.pillFg}
                 >
-                    {symbol}
-                    {peak.value.toLocaleString()}
+                    {tooltipText}
                 </text>
 
-                {coords.map((c, idx) => (
-                    <text
-                        key={idx}
-                        x={c.x}
-                        y={height + 4}
-                        textAnchor="middle"
-                        fontSize="10"
-                        fill={chartTheme.axis}
-                    >
-                        {c.label}
-                    </text>
-                ))}
+                {coords.map((c, idx) => {
+                    const showLabel = idx % labelStep === 0 || idx === coords.length - 1;
+                    if (!showLabel) return null;
+                    return (
+                        <text
+                            key={idx}
+                            x={c.x}
+                            y={height + 6}
+                            textAnchor="middle"
+                            fontSize="10"
+                            fontWeight={idx === activeIdx ? '700' : '400'}
+                            fill={idx === activeIdx ? chartTheme.primary : chartTheme.axis}
+                            className="cursor-pointer"
+                            onClick={() => setSelectedIdx(idx)}
+                        >
+                            {c.label}
+                        </text>
+                    );
+                })}
             </svg>
         </div>
     );

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\InventoryItem;
 use App\Models\Shift;
 use App\Services\AnalyticsService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -45,11 +46,17 @@ class AnalyticsController extends Controller
             $fromDate = $shift ? $shift->business_date->toDateString() : $today;
             $toDate = $fromDate;
         } elseif ($period === 'month') {
-            $fromDate = now()->startOfMonth()->toDateString();
-            $toDate = now()->endOfMonth()->toDateString();
+            $monthParam = $request->string('month')->toString();
+            $monthCarbon = preg_match('/^\d{4}-\d{2}$/', $monthParam)
+                ? Carbon::createFromFormat('Y-m', $monthParam)
+                : now();
+            $fromDate = $monthCarbon->copy()->startOfMonth()->toDateString();
+            $toDate = $monthCarbon->copy()->endOfMonth()->toDateString();
         } elseif ($period === 'year') {
-            $fromDate = now()->startOfYear()->toDateString();
-            $toDate = now()->endOfYear()->toDateString();
+            $yearParam = $request->string('year')->toString();
+            $yearNum = preg_match('/^\d{4}$/', $yearParam) ? (int) $yearParam : now()->year;
+            $fromDate = Carbon::create($yearNum, 1, 1)->toDateString();
+            $toDate = Carbon::create($yearNum, 12, 31)->toDateString();
         } elseif ($period === 'custom') {
             $fromDate = $request->string('from_date')->toString() ?: now()->startOfMonth()->toDateString();
             $toDate = $request->string('to_date')->toString() ?: $today;

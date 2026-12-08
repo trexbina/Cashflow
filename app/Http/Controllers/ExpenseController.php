@@ -25,8 +25,13 @@ class ExpenseController extends Controller
         private AnalyticsService $analytics,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
+        $user = $request->user() ?? Auth::user();
+        if (! $user || ! $user->hasPermission('can_access_finance')) {
+            return redirect()->route('sales.index')->with('error', 'You do not have permission to access Finance.');
+        }
+
         $filters = $request->validate([
             'date' => ['sometimes', 'date_format:Y-m-d'],
             'end' => ['sometimes', 'date_format:Y-m-d', 'after_or_equal:date'],

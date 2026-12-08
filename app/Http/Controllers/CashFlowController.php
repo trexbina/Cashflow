@@ -68,8 +68,13 @@ class CashFlowController extends Controller
         ];
     }
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
+        $user = $request->user() ?? Auth::user();
+        if (! $user || ! $user->hasPermission('can_access_finance')) {
+            return redirect()->route('sales.index')->with('error', 'You do not have permission to access Finance.');
+        }
+
         $fromDate = $request->string('from_date')->toString() ?: now()->startOfMonth()->toDateString();
         $toDate = $request->string('to_date')->toString() ?: now()->toDateString();
         $accountId = $request->filled('payment_account_id') ? $request->integer('payment_account_id') : null;

@@ -391,13 +391,15 @@ class AnalyticsService
 
         $netCashFlow = round($consolidatedIn - $consolidatedOut, 2);
 
-        // Daily breakdown for chart/table
+        // Daily breakdown for chart/table (covers full period including Year & Custom ranges)
         $dailyRows = [];
-        $cursor = $periodStart->copy();
-        $maxDays = 62;
-        $count = 0;
-        while ($cursor->lte($periodEnd) && $count < $maxDays) {
-            $d = $cursor->toDateString();
+        $activeDates = $sales->map(fn (Sale $s) => $s->business_date->toDateString())
+            ->merge($refunds->map(fn (Refund $r) => $r->business_date->toDateString()))
+            ->unique()
+            ->sort()
+            ->values();
+
+        foreach ($activeDates as $d) {
             $daySales = $sales->filter(fn (Sale $s) => $s->business_date->toDateString() === $d);
             $dayRefunds = $refunds->filter(fn (Refund $r) => $r->business_date->toDateString() === $d);
             $dNet = round((float) $daySales->sum('gross_sales') - (float) $daySales->sum('discount_amount') - (float) $dayRefunds->sum('amount'), 2);
@@ -412,8 +414,46 @@ class AnalyticsService
                     'sale_count' => $daySales->count(),
                 ];
             }
-            $cursor->addDay();
-            $count++;
+        }
+
+        // Hourly breakdown for single-day / shift view (real sale timestamps)
+        $hourlyRows = [];
+        if ($fromDate === $toDate) {
+            $byHour = [];
+            foreach ($sales as $s) {
+                $ts = $s->entered_at ?? $s->created_at;
+                $hour = $ts ? (int) $ts->format('G') : 12;
+                $net = (float) $s->gross_sales - (float) $s->discount_amount;
+                $byHour[$hour] = ($byHour[$hour] ?? 0.0) + $net;
+            }
+            ksort($byHour);
+            foreach ($byHour as $hour => $val) {
+                $hourlyRows[] = [
+                    'hour' => $hour,
+                    'label' => Carbon::createFromTime($hour, 0)->format('g A'),
+                    'net_sales' => round($val, 2),
+                ];
+            }
+        }
+
+        // Monthly breakdown for Year view (Jan–Dec)
+        $monthlyRows = [];
+        $monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        $byMonth = array_fill(1, 12, 0.0);
+        foreach ($sales as $s) {
+            $m = (int) $s->business_date->format('n');
+            $byMonth[$m] += (float) $s->gross_sales - (float) $s->discount_amount;
+        }
+        foreach ($refunds as $r) {
+            $m = (int) $r->business_date->format('n');
+            $byMonth[$m] -= (float) $r->amount;
+        }
+        for ($m = 1; $m <= 12; $m++) {
+            $monthlyRows[] = [
+                'month' => $m,
+                'label' => $monthNames[$m - 1],
+                'net_sales' => round($byMonth[$m], 2),
+            ];
         }
 
         return [
@@ -442,6 +482,8 @@ class AnalyticsService
             'included_expenses' => $includedExpenses,
             'expense_days' => $expenseDays,
             'daily_breakdown' => $dailyRows,
+            'hourly_breakdown' => $hourlyRows,
+            'monthly_breakdown' => $monthlyRows,
         ];
     }
 

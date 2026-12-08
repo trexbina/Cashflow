@@ -56,13 +56,20 @@ interface Props {
         }>;
     };
     cash: {
+        beginning_balance?: number;
         total_available: number;
         money_in: number;
         money_out: number;
+        net_cash_flow?: number;
         accounts: Array<{
             id: number;
             name: string;
+            account_holder_name?: string | null;
+            account_number?: string | null;
             type: string;
+            opening_balance?: number;
+            money_in?: number;
+            money_out?: number;
             balance: number;
         }>;
     };
@@ -377,13 +384,13 @@ export default function DashboardIndex({
 
                 {/* 2. Four Extra-Large Easy-to-Read Primary KPI Cards */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    {/* Card 1: Total Sales */}
+                    {/* Card 1: Gross Profit */}
                     <Link
                         href="/sales/overview"
                         className="coffee-card group rounded-[24px] p-6 transition hover:-translate-y-0.5"
                     >
                         <div className="flex min-h-20 items-center justify-between gap-2">
-                            <span className="text-base font-bold text-foreground">Total Sales</span>
+                            <span className="text-base font-bold text-foreground">Gross Profit</span>
                             <div className="size-20 shrink-0 overflow-hidden">
                                 <DotLottieReact
                                     src="/lottie/Icon_Movement_Animation_v2.json"
@@ -394,11 +401,11 @@ export default function DashboardIndex({
                             </div>
                         </div>
                         <div className="dc-num mt-3 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
-                            {fmtMoney(summary.net_sales, sym)}
+                            {fmtMoney(summary.gross_profit, sym)}
                         </div>
                         <div className="mt-2 text-sm font-medium text-muted-foreground">
-                            {summary.sale_count} order{summary.sale_count === 1 ? '' : 's'} · Gross profit:{' '}
-                            <strong className="text-foreground">{fmtMoney(summary.gross_profit, sym)}</strong>
+                            {summary.sale_count} order{summary.sale_count === 1 ? '' : 's'} · Total sales:{' '}
+                            <strong className="text-foreground">{fmtMoney(summary.net_sales, sym)}</strong>
                         </div>
                     </Link>
 
@@ -942,6 +949,113 @@ export default function DashboardIndex({
                             )}
                         </div>
                     </div>
+                </div>
+
+                {/* 5. Cash Flow Overview (Synced to Selected Date / Period) */}
+                <div className="coffee-card rounded-[24px] p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 className="inline-flex items-center gap-2 text-lg font-bold text-foreground">
+                                <Wallet className="size-5 text-primary" />
+                                Cash Flow Overview — {periodLabel}
+                            </h3>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                Live money in, money out, net cash flow, and account balances for {filters.from_date} to{' '}
+                                {filters.to_date}.
+                            </p>
+                        </div>
+                        <Link
+                            href={`/cash-flow?from_date=${filters.from_date}&to_date=${filters.to_date}`}
+                            className="inline-flex items-center gap-1 rounded-xl border border-border bg-white/80 px-3.5 py-2 text-xs font-semibold text-primary transition hover:border-primary/40 hover:bg-white"
+                        >
+                            Full Cash Flow Statement →
+                        </Link>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                        <div className="rounded-2xl border border-border bg-white/70 p-4">
+                            <div className="text-xs font-medium text-muted-foreground">Beginning Cash</div>
+                            <div className="dc-num mt-1 text-xl font-extrabold text-foreground">
+                                {fmtMoney(cash.beginning_balance ?? 0, sym)}
+                            </div>
+                        </div>
+                        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/75 p-4">
+                            <div className="text-xs font-medium text-muted-foreground">Cash Inflow</div>
+                            <div className="dc-num mt-1 text-xl font-extrabold text-emerald-700">
+                                +{fmtMoney(cash.money_in, sym)}
+                            </div>
+                        </div>
+                        <div className="rounded-2xl border border-rose-200 bg-rose-50/75 p-4">
+                            <div className="text-xs font-medium text-muted-foreground">Cash Outflow</div>
+                            <div className="dc-num mt-1 text-xl font-extrabold text-rose-700">
+                                -{fmtMoney(cash.money_out, sym)}
+                            </div>
+                        </div>
+                        <div className="rounded-2xl border border-border bg-white/70 p-4">
+                            <div className="text-xs font-medium text-muted-foreground">Net Cash Flow</div>
+                            <div
+                                className={`dc-num mt-1 text-xl font-extrabold ${
+                                    (cash.net_cash_flow ?? cash.money_in - cash.money_out) >= 0
+                                        ? 'text-emerald-700'
+                                        : 'text-rose-700'
+                                }`}
+                            >
+                                {(cash.net_cash_flow ?? cash.money_in - cash.money_out) >= 0 ? '+' : ''}
+                                {fmtMoney(cash.net_cash_flow ?? cash.money_in - cash.money_out, sym)}
+                            </div>
+                        </div>
+                        <div className="rounded-2xl border border-primary/30 bg-primary/8 p-4">
+                            <div className="text-xs font-medium text-muted-foreground">Ending Cash Available</div>
+                            <div className="dc-num mt-1 text-xl font-extrabold text-primary">
+                                {fmtMoney(cash.total_available, sym)}
+                            </div>
+                        </div>
+                    </div>
+
+                    {cash.accounts.length > 0 && (
+                        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            {cash.accounts.map((acc) => (
+                                <div
+                                    key={acc.id}
+                                    className="rounded-2xl border border-border bg-white/65 p-4 text-xs"
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div>
+                                            <div className="font-bold text-foreground">{acc.name}</div>
+                                            {(acc.account_holder_name || acc.account_number) && (
+                                                <div className="text-[11px] text-muted-foreground">
+                                                    {[acc.account_holder_name, acc.account_number]
+                                                        .filter(Boolean)
+                                                        .join(' · ')}
+                                                </div>
+                                            )}
+                                        </div>
+                                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
+                                            {acc.type}
+                                        </span>
+                                    </div>
+                                    <div className="dc-num mt-2.5 space-y-1">
+                                        <div className="flex justify-between text-muted-foreground">
+                                            <span>Opening</span>
+                                            <span>{fmtMoney(acc.opening_balance ?? 0, sym)}</span>
+                                        </div>
+                                        <div className="flex justify-between text-emerald-700">
+                                            <span>In</span>
+                                            <span>+{fmtMoney(acc.money_in ?? 0, sym)}</span>
+                                        </div>
+                                        <div className="flex justify-between text-rose-700">
+                                            <span>Out</span>
+                                            <span>-{fmtMoney(acc.money_out ?? 0, sym)}</span>
+                                        </div>
+                                        <div className="flex justify-between border-t border-border pt-1.5 text-sm font-extrabold text-primary">
+                                            <span>Closing</span>
+                                            <span>{fmtMoney(acc.balance, sym)}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </div>
         </AppLayout>
