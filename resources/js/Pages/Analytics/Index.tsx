@@ -30,12 +30,14 @@ interface Summary {
     net_cash_flow: number;
     top_by_quantity: Array<{
         product_name: string;
+        category?: string;
         quantity: number;
         net_sales: number;
         gross_profit: number;
     }>;
     top_by_profit: Array<{
         product_name: string;
+        category?: string;
         quantity: number;
         net_sales: number;
         gross_profit: number;
@@ -88,6 +90,7 @@ export default function AnalyticsIndex({
     const sym = shopSettings.currency_symbol;
     const theme = resolveTheme(shopSettings.ui_theme);
 
+    const [trendingCategory, setTrendingCategory] = useState<string>('all');
     const [fromDate, setFromDate] = useState(filters.from_date);
     const [toDate, setToDate] = useState(filters.to_date);
     const [shiftId, setShiftId] = useState(filters.shift_id ? String(filters.shift_id) : '');
@@ -285,49 +288,92 @@ export default function AnalyticsIndex({
                         </div>
                     </div>
 
-                    {/* Trending Coffee Panel */}
+                    {/* Trending Products Panel */}
                     <div className="coffee-card rounded-[10px] p-5 lg:col-span-4">
-                        <div className="flex items-center justify-between">
-                            <h3 className="dc-h text-xl text-foreground">Trending Coffee</h3>
-                            <Link
-                                href="/inventory"
-                                className="text-xs font-semibold text-primary hover:underline"
-                            >
-                                See all
-                            </Link>
-                        </div>
-                        <div className="mt-4 space-y-3">
-                            {summary.top_by_quantity.length === 0 ? (
-                                <p className="py-8 text-center text-xs text-muted-foreground">
-                                    Record sales in Sales POS to see trending drinks here.
-                                </p>
-                            ) : (
-                                summary.top_by_quantity.slice(0, 5).map((p) => (
-                                    <div
-                                        key={p.product_name}
-                                        className="flex items-center justify-between gap-3 rounded-[10px] border border-border bg-background/70 px-3.5 py-2.5"
-                                    >
-                                        <div className="flex items-center gap-3">
-                                            <div className="dc-icon">
-                                                <Coffee className="size-4" />
-                                            </div>
-                                            <div>
-                                                <div className="text-sm font-semibold text-foreground">
-                                                    {p.product_name}
-                                                </div>
-                                                <div className="text-[11px] text-muted-foreground">
-                                                    {fmtMoney(p.net_sales, sym)} · GP{' '}
-                                                    {fmtMoney(p.gross_profit, sym)}
-                                                </div>
-                                            </div>
+                        {(() => {
+                            const defaultCategories = ['Drinks', 'Coffee', 'Dessert', 'Main Dish'];
+                            const seen = new Set(defaultCategories.map((c) => c.toLowerCase()));
+                            const extraCategories = summary.top_by_quantity
+                                .map((p) => (p.category ?? '').trim())
+                                .filter((c) => {
+                                    if (!c || seen.has(c.toLowerCase())) return false;
+                                    seen.add(c.toLowerCase());
+                                    return true;
+                                });
+                            const categoryOptions = [...defaultCategories, ...extraCategories];
+                            const filteredProducts =
+                                trendingCategory === 'all'
+                                    ? summary.top_by_quantity
+                                    : summary.top_by_quantity.filter(
+                                          (p) =>
+                                              (p.category ?? '').trim().toLowerCase() ===
+                                              trendingCategory.toLowerCase(),
+                                      );
+
+                            return (
+                                <>
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h3 className="dc-h text-xl text-foreground">Trending Products</h3>
+                                        <div className="flex items-center gap-2.5">
+                                            <select
+                                                aria-label="Filter trending products by category"
+                                                value={trendingCategory}
+                                                onChange={(e) => setTrendingCategory(e.target.value)}
+                                                className="h-8 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+                                            >
+                                                <option value="all">All Categories</option>
+                                                {categoryOptions.map((cat) => (
+                                                    <option key={cat} value={cat}>
+                                                        {cat}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            <Link
+                                                href="/inventory"
+                                                className="text-xs font-semibold text-primary hover:underline"
+                                            >
+                                                See all
+                                            </Link>
                                         </div>
-                                        <span className="dc-num text-sm font-bold text-primary">
-                                            {p.quantity}
-                                        </span>
                                     </div>
-                                ))
-                            )}
-                        </div>
+                                    <div className="mt-4 space-y-3">
+                                        {filteredProducts.length === 0 ? (
+                                            <p className="py-8 text-center text-xs text-muted-foreground">
+                                                {summary.top_by_quantity.length === 0
+                                                    ? 'Record sales in Sales POS to see trending products here.'
+                                                    : `No trending products in ${trendingCategory} for this period.`}
+                                            </p>
+                                        ) : (
+                                            filteredProducts.slice(0, 5).map((p) => (
+                                                <div
+                                                    key={p.product_name}
+                                                    className="flex items-center justify-between gap-3 rounded-[10px] border border-border bg-background/70 px-3.5 py-2.5"
+                                                >
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="dc-icon">
+                                                            <ShoppingBag className="size-4" />
+                                                        </div>
+                                                        <div>
+                                                            <div className="text-sm font-semibold text-foreground">
+                                                                {p.product_name}
+                                                            </div>
+                                                            <div className="text-[11px] text-muted-foreground">
+                                                                {p.category ? `${p.category} · ` : ''}
+                                                                {fmtMoney(p.net_sales, sym)} · GP{' '}
+                                                                {fmtMoney(p.gross_profit, sym)}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <span className="dc-num text-sm font-bold text-primary">
+                                                        {p.quantity}
+                                                    </span>
+                                                </div>
+                                            ))
+                                        )}
+                                    </div>
+                                </>
+                            );
+                        })()}
                     </div>
                 </div>
 

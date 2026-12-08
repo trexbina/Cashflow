@@ -418,7 +418,7 @@ export default function EmployeesIndex({
                             options={[
                                 { value: 'directory', label: 'Employees & Accounts' },
                                 { value: 'restrictions', label: 'Roles & Restrictions' },
-                                { value: 'sales', label: 'Employee Sales History' },
+                                { value: 'sales', label: 'Cashier Drawer & Employee Sales History' },
                                 { value: 'activity', label: 'Activity & Audit Log' },
                             ]}
                             value={activeTab}
@@ -791,7 +791,7 @@ export default function EmployeesIndex({
                                 <div>
                                     <h3 className="inline-flex items-center gap-2 text-base font-bold text-foreground">
                                         <Clock className="size-4 text-primary" />
-                                        Employee Sales History ({employeeSales.length})
+                                        Cashier Drawer &amp; Employee Sales History ({employeeSales.length})
                                     </h3>
                                     <p className="mt-0.5 text-xs text-muted-foreground">
                                         Track sales volume, shifts handled, and individual receipts processed by each employee.

@@ -223,7 +223,7 @@ const EMPLOYEES_SUBMENUS = [
     },
     {
         tab: 'sales',
-        label: 'Employee Sales History',
+        label: 'Cashier Drawer & Employee Sales History',
         renderIcon: () => <AnimatedClock size={16} className="shrink-0 text-muted-foreground" />,
     },
     {

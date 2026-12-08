@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\CashMovement;
 use App\Models\Expense;
 use App\Models\PaymentAccount;
+use App\Models\Product;
 use App\Models\Refund;
 use App\Models\Sale;
 use App\Models\SaleItem;
@@ -347,14 +348,20 @@ class AnalyticsService
 
         // Best-selling by quantity & highest gross profit by amount
         $items = SaleItem::whereIn('sale_id', $saleIds)->get();
-        $productStats = $items->groupBy('product_name_snapshot')->map(function (Collection $group, string $name) {
+        $productCategoriesById = Product::whereIn('id', $items->pluck('product_id')->filter()->unique())
+            ->pluck('category', 'id');
+
+        $productStats = $items->groupBy('product_name_snapshot')->map(function (Collection $group, string $name) use ($productCategoriesById) {
             $qty = (int) $group->sum('quantity');
             $revenue = round((float) $group->sum('line_total'), 2);
             $cost = round((float) $group->sum('line_cogs'), 2);
             $gp = round($revenue - $cost, 2);
+            $productId = $group->pluck('product_id')->filter()->first();
+            $category = $productId ? ($productCategoriesById[$productId] ?? 'Uncategorized') : 'Uncategorized';
 
             return [
                 'product_name' => $name,
+                'category' => $category,
                 'quantity' => $qty,
                 'net_sales' => $revenue,
                 'cogs' => $cost,
@@ -362,7 +369,7 @@ class AnalyticsService
             ];
         })->values();
 
-        $topByQty = $productStats->sortByDesc('quantity')->take(8)->values()->all();
+        $topByQty = $productStats->sortByDesc('quantity')->values()->all();
         $topByProfit = $productStats->sortByDesc('gross_profit')->take(8)->values()->all();
 
         // Consolidated cash flow (EXCLUDING internal transfers)
