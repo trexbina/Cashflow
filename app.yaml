@@ -1,0 +1,28 @@
+kind: wasmer.io/App.v0
+owner: trexbina
+name: cashflow
+package: "."
+
+env:
+  APP_ENV: "production"
+  APP_DEBUG: "false"
+  LOG_CHANNEL: "stderr"
+  DB_CONNECTION: "pgsql"
+  DB_PORT: "5432"
+  DB_SSLMODE: "require"
+  SESSION_DRIVER: "cookie"
+  CACHE_STORE: "database"
+  QUEUE_CONNECTION: "database"
+
+# Set sensitive values via Wasmer secrets instead of committing them here:
+#   wasmer app secrets create APP_KEY "base64:..."
+#   wasmer app secrets create APP_URL "https://your-app.wasmer.app"
+#   wasmer app secrets create DB_HOST "db.xxxxx.supabase.co"
+#   wasmer app secrets create DB_DATABASE "postgres"
+#   wasmer app secrets create DB_USERNAME "postgres"
+#   wasmer app secrets create DB_PASSWORD "your-db-password"
+
+capabilities:
+  instaboot:
+    requests:
+      - path: /
