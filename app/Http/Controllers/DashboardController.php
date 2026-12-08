@@ -73,13 +73,13 @@ class DashboardController extends Controller
         }
 
         $summary = $this->analytics->periodSummary($fromDate, $toDate);
-        $cashFlow = $this->analytics->cashFlowAccounts($fromDate, $toDate);
+        $cashFlowAccounts = $this->analytics->cashFlowAccounts($fromDate, $toDate);
 
-        $accounts = collect($cashFlow['accounts'] ?? [])->map(fn ($acc) => [
+        $accounts = collect($cashFlowAccounts)->map(fn ($acc) => [
             'id' => $acc['id'],
             'name' => $acc['name'],
             'type' => $acc['type'],
-            'balance' => round((float) ($acc['current_balance'] ?? $acc['ending_balance'] ?? 0), 2),
+            'balance' => round((float) ($acc['closing_balance'] ?? $acc['current_balance'] ?? $acc['ending_balance'] ?? 0), 2),
         ])->values();
 
         $totalCashAvailable = round((float) $accounts->sum('balance'), 2);
@@ -199,8 +199,8 @@ class DashboardController extends Controller
             ],
             'cash' => [
                 'total_available' => $totalCashAvailable,
-                'money_in' => round((float) ($cashFlow['consolidated_in'] ?? 0), 2),
-                'money_out' => round((float) ($cashFlow['consolidated_out'] ?? 0), 2),
+                'money_in' => round((float) ($summary['consolidated_cash_in'] ?? 0), 2),
+                'money_out' => round((float) ($summary['consolidated_cash_out'] ?? 0), 2),
                 'accounts' => $accounts,
             ],
             'inventory' => [

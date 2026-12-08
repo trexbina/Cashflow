@@ -12,6 +12,11 @@ export interface CashFlowStatementData {
         stock_paid: number;
         net: number;
     };
+    investing?: {
+        equipment_purchased: number;
+        selling_assets: number;
+        net: number;
+    };
     financing: {
         owner_contributions: number;
         owner_withdrawals: number;
@@ -27,33 +32,9 @@ type TemplateKey = 'formal' | 'forecast' | 'personal' | 'freelancer' | 'scenario
 const TEMPLATE_OPTIONS: Array<{ value: TemplateKey; label: string; subtitle: string }> = [
     {
         value: 'formal',
-        label: '1. Formal Three-Section Cash Flow Statement',
+        label: 'Formal Three-Section Cash Flow Statement',
         subtitle:
             'Standard Operating, Investing & Financing Activities statement with Beginning and Ending Cash Balance.',
-    },
-    {
-        value: 'forecast',
-        label: '2. Business Cash Flow Forecast (Monthly / 13-Week)',
-        subtitle:
-            'Rolling Opening Cash, Inflows, Outflows, Net Cash Flow, and Closing Cash Balance projection from live records.',
-    },
-    {
-        value: 'personal',
-        label: '3. Personal / Household Cash Flow Tracker',
-        subtitle:
-            'Inflows vs. Fixed & Variable Expenses with Net Cash Flow, Savings Rate %, and 12-Month Cumulative Balance.',
-    },
-    {
-        value: 'freelancer',
-        label: '4. Freelancer / Variable-Income Cash Flow Template',
-        subtitle:
-            'Variable income tracker with Monthly Survival Floor, Tax-Reserve %, and Running Cash Buffer.',
-    },
-    {
-        value: 'scenario',
-        label: '5. Scenario & Sensitivity Cash Flow Model',
-        subtitle:
-            '12-month Best Case, Base Case, and Worst Case cash projection with adjustable growth & inflation.',
     },
 ];
 
@@ -318,14 +299,12 @@ export default function CashFlowTemplates({
     const activeMeta =
         TEMPLATE_OPTIONS.find((t) => t.value === template) ?? TEMPLATE_OPTIONS[0];
 
-    // Template 1 calculations
-    const invPurchNum = Math.abs(Number(investingPurchases || 0));
-    const invDispNum = Math.abs(Number(investingDisposals || 0));
-    const investingNet = Math.round((invDispNum - invPurchNum) * 100) / 100;
-    const formalChangeInCash =
-        Math.round((statement.operating.net + investingNet + statement.financing.net) * 100) / 100;
-    const formalEndingCash =
-        Math.round((statement.beginning_cash_balance + formalChangeInCash) * 100) / 100;
+    // Template 1 calculations (sourced directly from recorded Cash Movements)
+    const investingPurchasesVal = statement.investing?.equipment_purchased ?? 0;
+    const investingSalesVal = statement.investing?.selling_assets ?? 0;
+    const investingNet = statement.investing?.net ?? 0;
+    const formalChangeInCash = statement.change_in_cash;
+    const formalEndingCash = statement.ending_cash_balance;
 
     // Template 2 calculations
     const forecastRows = useMemo(() => {
@@ -656,20 +635,8 @@ export default function CashFlowTemplates({
                 <div className="min-w-[260px] flex-1">
                     <div className="flex flex-wrap items-center gap-2.5">
                         <h3 className="dc-h text-xl text-foreground">
-                            Cash Flow Statement & Templates
+                            Formal Three-Section Cash Flow Statement
                         </h3>
-                        <select
-                            value={template}
-                            onChange={(e) => setTemplate(e.target.value as TemplateKey)}
-                            aria-label="Select Cash Flow Template"
-                            className="coffee-input rounded-lg px-3 py-1.5 text-xs font-bold text-foreground sm:text-sm"
-                        >
-                            {TEMPLATE_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                </option>
-                            ))}
-                        </select>
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">{activeMeta.subtitle}</p>
                 </div>
@@ -785,40 +752,18 @@ export default function CashFlowTemplates({
                             bg="bg-background/70"
                         />
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 font-bold text-foreground">
-                            <span>Investing Activities</span>
-                            <div className="flex flex-wrap items-center gap-2 text-xs font-normal">
-                                <label className="inline-flex items-center gap-1 text-muted-foreground">
-                                    Equipment Bought:
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        value={investingPurchases}
-                                        onChange={(e) => setInvestingPurchases(e.target.value)}
-                                        className="coffee-input dc-num w-24 rounded px-2 py-0.5 text-xs"
-                                    />
-                                </label>
-                                <label className="inline-flex items-center gap-1 text-muted-foreground">
-                                    Asset Sales:
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        value={investingDisposals}
-                                        onChange={(e) => setInvestingDisposals(e.target.value)}
-                                        className="coffee-input dc-num w-24 rounded px-2 py-0.5 text-xs"
-                                    />
-                                </label>
-                            </div>
+                        <div className="px-5 py-2.5 font-bold text-foreground">
+                            Investing Activities
                         </div>
                         <StatementRow
                             label="Purchase of Equipment / Assets"
-                            value={-invPurchNum}
+                            value={investingPurchasesVal}
                             sym={sym}
                             indent
                         />
                         <StatementRow
-                            label="Proceeds from Asset Disposals"
-                            value={invDispNum}
+                            label="Selling Assets"
+                            value={investingSalesVal}
                             sym={sym}
                             indent
                         />

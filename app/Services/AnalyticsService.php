@@ -474,6 +474,8 @@ class AnalyticsService
             $result[] = [
                 'id' => $acc->id,
                 'name' => $acc->name,
+                'account_holder_name' => $acc->account_holder_name,
+                'account_number' => $acc->account_number,
                 'code' => $acc->code,
                 'type' => $acc->type,
                 'opening_balance' => $opening,

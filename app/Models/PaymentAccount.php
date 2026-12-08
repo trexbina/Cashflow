@@ -9,6 +9,8 @@ class PaymentAccount extends Model
 {
     protected $fillable = [
         'name',
+        'account_holder_name',
+        'account_number',
         'code',
         'type',
         'opening_balance',

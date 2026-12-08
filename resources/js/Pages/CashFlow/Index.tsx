@@ -11,6 +11,7 @@ import {
 import { useState } from 'react';
 import CashFlowTemplates from '@/components/CashFlowTemplates';
 import { Button } from '@/components/liquikit/button';
+import { SegmentedControl } from '@/components/liquikit/segmented-control';
 import AppLayout, { type SharedProps } from '@/Layouts/AppLayout';
 import { resolveTheme } from '@/lib/dresscode-theme';
 import { fmtMoney } from '@/lib/format';
@@ -18,6 +19,8 @@ import { fmtMoney } from '@/lib/format';
 interface AccountBalance {
     id: number;
     name: string;
+    account_holder_name?: string | null;
+    account_number?: string | null;
     code: string;
     type: string;
     opening_balance: number;
@@ -48,6 +51,11 @@ interface StatementData {
         refunds_paid: number;
         expenses_paid: number;
         stock_paid: number;
+        net: number;
+    };
+    investing?: {
+        equipment_purchased: number;
+        selling_assets: number;
         net: number;
     };
     financing: {
@@ -82,15 +90,66 @@ export default function CashFlowIndex({
     const isOwner = auth.user?.is_owner ?? false;
     const theme = resolveTheme(shopSettings.ui_theme);
 
+    const [dateMode, setDateMode] = useState<'date' | 'range' | 'month' | 'year'>(
+        filters.from_date === filters.to_date ? 'date' : 'range',
+    );
+    const [selectedDate, setSelectedDate] = useState(filters.to_date);
     const [fromDate, setFromDate] = useState(filters.from_date);
     const [toDate, setToDate] = useState(filters.to_date);
+    const [selectedMonth, setSelectedMonth] = useState(filters.from_date.slice(0, 7));
+    const [selectedYear, setSelectedYear] = useState(filters.from_date.slice(0, 4));
     const [filterAccountId, setFilterAccountId] = useState(
         filters.payment_account_id ? String(filters.payment_account_id) : '',
     );
 
-    const [manualType, setManualType] = useState<'owner_contribution' | 'owner_withdrawal' | 'transfer'>(
-        'transfer',
-    );
+    const currentYearNum = Number(filters.to_date.slice(0, 4)) || new Date().getFullYear();
+    const yearOptions = Array.from({ length: 6 }, (_, idx) => String(currentYearNum - 4 + idx));
+
+    const getMonthBounds = (ym: string) => {
+        const [y, m] = ym.split('-').map(Number);
+        const lastDay = new Date(y, m, 0).getDate();
+        return {
+            start: `${ym}-01`,
+            end: `${ym}-${String(lastDay).padStart(2, '0')}`,
+        };
+    };
+
+    const runCashFlowFilter = (nextFrom: string, nextTo: string, nextAccount = filterAccountId) => {
+        setFromDate(nextFrom);
+        setToDate(nextTo);
+        router.get(
+            '/cash-flow',
+            {
+                from_date: nextFrom,
+                to_date: nextTo,
+                payment_account_id: nextAccount || undefined,
+            },
+            { preserveState: true },
+        );
+    };
+
+    const handleModeChange = (mode: string) => {
+        const nextMode = mode as 'date' | 'range' | 'month' | 'year';
+        setDateMode(nextMode);
+        if (nextMode === 'date') {
+            const d = selectedDate || toDate;
+            setSelectedDate(d);
+            runCashFlowFilter(d, d);
+        } else if (nextMode === 'month') {
+            const ym = selectedMonth || fromDate.slice(0, 7);
+            setSelectedMonth(ym);
+            const { start, end } = getMonthBounds(ym);
+            runCashFlowFilter(start, end);
+        } else if (nextMode === 'year') {
+            const yr = selectedYear || fromDate.slice(0, 4);
+            setSelectedYear(yr);
+            runCashFlowFilter(`${yr}-01-01`, `${yr}-12-31`);
+        }
+    };
+
+    const [manualType, setManualType] = useState<
+        'owner_contribution' | 'owner_withdrawal' | 'equipment_purchase' | 'asset_sale' | 'transfer'
+    >('equipment_purchase');
     const [manualDate, setManualDate] = useState(filters.to_date);
     const [manualAmount, setManualAmount] = useState('');
     const [fromAccountId, setFromAccountId] = useState(accounts[0]?.id ?? 1);
@@ -98,15 +157,7 @@ export default function CashFlowIndex({
     const [manualDesc, setManualDesc] = useState('');
 
     const applyFilter = () => {
-        router.get(
-            '/cash-flow',
-            {
-                from_date: fromDate,
-                to_date: toDate,
-                payment_account_id: filterAccountId || undefined,
-            },
-            { preserveState: true },
-        );
+        runCashFlowFilter(fromDate, toDate, filterAccountId);
     };
 
     const submitManual = () => {
@@ -144,22 +195,93 @@ export default function CashFlowIndex({
                             </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                            <input
-                                type="date"
-                                value={fromDate}
-                                onChange={(e) => setFromDate(e.target.value)}
-                                className="coffee-input rounded-[6px] px-3 py-1.5 text-xs"
+                            <SegmentedControl
+                                options={[
+                                    { value: 'date', label: 'Select Date' },
+                                    { value: 'range', label: 'Date Range' },
+                                    { value: 'month', label: 'Month' },
+                                    { value: 'year', label: 'Year' },
+                                ]}
+                                value={dateMode}
+                                onValueChange={handleModeChange}
                             />
-                            <span className="text-xs text-muted-foreground">to</span>
-                            <input
-                                type="date"
-                                value={toDate}
-                                onChange={(e) => setToDate(e.target.value)}
-                                className="coffee-input rounded-[6px] px-3 py-1.5 text-xs"
-                            />
+
+                            {dateMode === 'date' && (
+                                <input
+                                    type="date"
+                                    value={selectedDate}
+                                    onChange={(e) => {
+                                        const d = e.target.value;
+                                        setSelectedDate(d);
+                                        if (d) {
+                                            runCashFlowFilter(d, d);
+                                        }
+                                    }}
+                                    className="coffee-input rounded-[6px] px-3 py-1.5 text-xs"
+                                />
+                            )}
+
+                            {dateMode === 'range' && (
+                                <>
+                                    <input
+                                        type="date"
+                                        value={fromDate}
+                                        onChange={(e) => setFromDate(e.target.value)}
+                                        className="coffee-input rounded-[6px] px-3 py-1.5 text-xs"
+                                    />
+                                    <span className="text-xs text-muted-foreground">to</span>
+                                    <input
+                                        type="date"
+                                        value={toDate}
+                                        onChange={(e) => setToDate(e.target.value)}
+                                        className="coffee-input rounded-[6px] px-3 py-1.5 text-xs"
+                                    />
+                                </>
+                            )}
+
+                            {dateMode === 'month' && (
+                                <input
+                                    type="month"
+                                    value={selectedMonth}
+                                    onChange={(e) => {
+                                        const ym = e.target.value;
+                                        setSelectedMonth(ym);
+                                        if (ym) {
+                                            const { start, end } = getMonthBounds(ym);
+                                            runCashFlowFilter(start, end);
+                                        }
+                                    }}
+                                    className="coffee-input rounded-[6px] px-3 py-1.5 text-xs"
+                                />
+                            )}
+
+                            {dateMode === 'year' && (
+                                <select
+                                    value={selectedYear}
+                                    onChange={(e) => {
+                                        const yr = e.target.value;
+                                        setSelectedYear(yr);
+                                        runCashFlowFilter(`${yr}-01-01`, `${yr}-12-31`);
+                                    }}
+                                    className="coffee-input rounded-[6px] px-3 py-1.5 text-xs"
+                                >
+                                    {yearOptions.map((yr) => (
+                                        <option key={yr} value={yr}>
+                                            {yr}
+                                        </option>
+                                    ))}
+                                </select>
+                            )}
+
                             <select
                                 value={filterAccountId}
-                                onChange={(e) => setFilterAccountId(e.target.value)}
+                                onChange={(e) => {
+                                    const nextAcc = e.target.value;
+                                    setFilterAccountId(nextAcc);
+                                    if (dateMode !== 'range') {
+                                        runCashFlowFilter(fromDate, toDate, nextAcc);
+                                    }
+                                }}
                                 className="coffee-input rounded-[6px] px-3 py-1.5 text-xs"
                             >
                                 <option value="">All Accounts</option>
@@ -169,9 +291,11 @@ export default function CashFlowIndex({
                                     </option>
                                 ))}
                             </select>
-                            <Button variant="prominent" tint={theme.primaryHex} size="small" onClick={applyFilter}>
-                                Update
-                            </Button>
+                            {dateMode === 'range' && (
+                                <Button variant="prominent" tint={theme.primaryHex} size="small" onClick={applyFilter}>
+                                    Update
+                                </Button>
+                            )}
                         </div>
                     </div>
 
@@ -207,12 +331,146 @@ export default function CashFlowIndex({
                     toDate={toDate}
                 />
 
+                {/* Record Movement & Transfer */}
+                <div className="coffee-card rounded-[10px] p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 className="dc-h text-xl text-foreground">Record Movement &amp; Transfer</h3>
+                            <p className="text-xs text-muted-foreground">
+                                Record Equipment Bought, Selling Assets, Owner Contributions/Withdrawals, or Transfers across Cash, Bank, or E-Wallet with a reason.
+                            </p>
+                        </div>
+                    </div>
+
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            submitManual();
+                        }}
+                        className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6"
+                    >
+                        <div className="flex flex-col gap-1">
+                            <label className="text-xs font-medium text-muted-foreground">Type</label>
+                            <select
+                                value={manualType}
+                                onChange={(e) =>
+                                    setManualType(
+                                        e.target.value as
+                                            | 'owner_contribution'
+                                            | 'owner_withdrawal'
+                                            | 'equipment_purchase'
+                                            | 'asset_sale'
+                                            | 'transfer',
+                                    )
+                                }
+                                className="coffee-input rounded-[6px] px-3 py-2 text-xs font-medium"
+                            >
+                                <option value="equipment_purchase">− Equipment Bought (Investing)</option>
+                                <option value="asset_sale">+ Selling Assets (Investing)</option>
+                                <option value="owner_contribution">+ Owner Contribution (Financing)</option>
+                                <option value="owner_withdrawal">− Owner Withdrawal (Financing)</option>
+                                <option value="transfer">⇄ Account Transfer</option>
+                            </select>
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                            <label className="text-xs font-medium text-muted-foreground">Date</label>
+                            <input
+                                type="date"
+                                value={manualDate}
+                                onChange={(e) => setManualDate(e.target.value)}
+                                required
+                                className="coffee-input rounded-[6px] px-3 py-2 text-xs"
+                            />
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                            <label className="text-xs font-medium text-muted-foreground">
+                                {manualType === 'transfer' ? 'From Account' : 'Account'}
+                            </label>
+                            <select
+                                value={fromAccountId}
+                                onChange={(e) => setFromAccountId(Number(e.target.value))}
+                                className="coffee-input rounded-[6px] px-3 py-2 text-xs"
+                            >
+                                {accounts.map((a) => (
+                                    <option key={a.id} value={a.id}>
+                                        {a.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {manualType === 'transfer' && (
+                            <div className="flex flex-col gap-1">
+                                <label className="text-xs font-medium text-muted-foreground">To Account</label>
+                                <select
+                                    value={toAccountId}
+                                    onChange={(e) => setToAccountId(Number(e.target.value))}
+                                    className="coffee-input rounded-[6px] px-3 py-2 text-xs"
+                                >
+                                    {accounts.map((a) => (
+                                        <option key={a.id} value={a.id}>
+                                            {a.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+
+                        <div className="flex flex-col gap-1">
+                            <label className="text-xs font-medium text-muted-foreground">Amount ({sym})</label>
+                            <input
+                                type="number"
+                                step="0.01"
+                                min="0.01"
+                                placeholder="0.00"
+                                value={manualAmount}
+                                onChange={(e) => setManualAmount(e.target.value)}
+                                required
+                                className="coffee-input rounded-[6px] px-3 py-2 text-xs"
+                            />
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                            <label className="text-xs font-medium text-muted-foreground">Reason / Description</label>
+                            <input
+                                type="text"
+                                placeholder="e.g. Bought coffee blender via GCash"
+                                value={manualDesc}
+                                onChange={(e) => setManualDesc(e.target.value)}
+                                required
+                                className="coffee-input rounded-[6px] px-3 py-2 text-xs"
+                            />
+                        </div>
+
+                        <div className="flex items-end">
+                            <Button
+                                type="submit"
+                                variant="prominent"
+                                tint={theme.primaryHex}
+                                size="small"
+                                className="w-full"
+                            >
+                                Save Movement
+                            </Button>
+                        </div>
+                    </form>
+                </div>
+
                 {/* Account Cards */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     {accounts.map((acc) => (
                         <div key={acc.id} className="coffee-card rounded-[10px] p-4">
                             <div className="flex items-center justify-between">
-                                <span className="font-semibold text-foreground">{acc.name}</span>
+                                <div>
+                                    <span className="font-semibold text-foreground">{acc.name}</span>
+                                    {(acc.account_holder_name || acc.account_number) && (
+                                        <div className="text-[11px] font-medium text-muted-foreground">
+                                            {[acc.account_holder_name, acc.account_number].filter(Boolean).join(' · ')}
+                                        </div>
+                                    )}
+                                </div>
                                 <span className="dc-icon">
                                     <Wallet className="size-4" />
                                 </span>

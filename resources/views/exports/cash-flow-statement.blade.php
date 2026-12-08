@@ -55,6 +55,13 @@
 
         <tr class="spacer"><td colspan="2"></td></tr>
 
+        <tr class="section"><td colspan="2">Investing Activities</td></tr>
+        <tr><td class="indent">Purchase of Equipment / Assets</td><td class="num">{{ $fmt($statement['investing']['equipment_purchased'] ?? 0) }}</td></tr>
+        <tr><td class="indent">Selling Assets (Proceeds from Asset Disposals)</td><td class="num">{{ $fmt($statement['investing']['selling_assets'] ?? 0) }}</td></tr>
+        <tr class="subtotal"><td>Cash Flow from Investing Activities</td><td class="num">{{ $fmt($statement['investing']['net'] ?? 0) }}</td></tr>
+
+        <tr class="spacer"><td colspan="2"></td></tr>
+
         <tr class="section"><td colspan="2">Financing Activities</td></tr>
         <tr><td class="indent">Owner Contributions</td><td class="num">{{ $fmt($statement['financing']['owner_contributions']) }}</td></tr>
         <tr><td class="indent">Owner Withdrawals</td><td class="num">{{ $fmt($statement['financing']['owner_withdrawals']) }}</td></tr>
@@ -67,5 +74,50 @@
         <tr class="ending"><td>Ending Cash Balance</td><td class="num">{{ $fmt($statement['ending_cash_balance']) }}</td></tr>
     </table>
 </div>
+
+@if(isset($movements))
+<div class="sheet" style="margin-top: 24px;">
+    <div class="banner">
+        <h1>Cash Flow Transaction History</h1>
+        <div class="banner-sub">
+            <span>{{ $shopName }} · {{ $movements->count() }} transaction{{ $movements->count() === 1 ? '' : 's' }}</span>
+            <span>{{ $statement['from_date'] }} to {{ $statement['to_date'] }}</span>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr style="background: #f1f5f9; border-bottom: 1px solid #cbd5e1; text-align: left;">
+                <th>Date</th>
+                <th>Account</th>
+                <th>Type</th>
+                <th>Description / Reason</th>
+                <th class="num">Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+        @forelse($movements as $m)
+            @php
+                $signed = $m->direction === 'out' ? -((float) $m->amount) : (float) $m->amount;
+                $typeLabel = ucwords(str_replace('_', ' ', (string) $m->movement_type));
+            @endphp
+            <tr style="border-bottom: 1px solid #e2e8f0;">
+                <td>{{ $m->business_date instanceof \Carbon\Carbon ? $m->business_date->toDateString() : $m->business_date }}</td>
+                <td>{{ $m->paymentAccount?->name ?? '—' }}</td>
+                <td>{{ $typeLabel }}</td>
+                <td>{{ $m->description }}</td>
+                <td class="num">{{ $fmt($signed) }}</td>
+            </tr>
+        @empty
+            <tr>
+                <td colspan="5" style="text-align: center; color: #64748b; padding: 16px;">
+                    No cash movements recorded in this date range.
+                </td>
+            </tr>
+        @endforelse
+        </tbody>
+    </table>
+</div>
+@endif
 </body>
 </html>

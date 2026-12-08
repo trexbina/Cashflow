@@ -30,12 +30,16 @@ class CashFlowController extends Controller
         $stockPaid = round((float) $movements->where('movement_type', 'stock_payment')->sum('amount'), 2);
         $operatingNet = round($salesReceived - $refundsPaid - $expensesPaid - $stockPaid, 2);
 
+        $equipmentPurchased = round((float) $movements->where('movement_type', 'equipment_purchase')->sum('amount'), 2);
+        $sellingAssets = round((float) $movements->where('movement_type', 'asset_sale')->sum('amount'), 2);
+        $investingNet = round($sellingAssets - $equipmentPurchased, 2);
+
         $ownerContributions = round((float) $movements->where('movement_type', 'owner_contribution')->sum('amount'), 2);
         $ownerWithdrawals = round((float) $movements->where('movement_type', 'owner_withdrawal')->sum('amount'), 2);
         $financingNet = round($ownerContributions - $ownerWithdrawals, 2);
 
         $beginningCash = round(collect($accounts)->sum('opening_balance'), 2);
-        $changeInCash = round($operatingNet + $financingNet, 2);
+        $changeInCash = round($operatingNet + $investingNet + $financingNet, 2);
         $endingCash = round($beginningCash + $changeInCash, 2);
 
         return [
@@ -47,6 +51,11 @@ class CashFlowController extends Controller
                 'expenses_paid' => -$expensesPaid,
                 'stock_paid' => -$stockPaid,
                 'net' => $operatingNet,
+            ],
+            'investing' => [
+                'equipment_purchased' => -$equipmentPurchased,
+                'selling_assets' => $sellingAssets,
+                'net' => $investingNet,
             ],
             'financing' => [
                 'owner_contributions' => $ownerContributions,
@@ -114,10 +123,22 @@ class CashFlowController extends Controller
     {
         $fromDate = $request->string('from_date')->toString() ?: now()->startOfMonth()->toDateString();
         $toDate = $request->string('to_date')->toString() ?: now()->toDateString();
+        $accountId = $request->filled('payment_account_id') ? $request->integer('payment_account_id') : null;
 
         $accounts = $this->analytics->cashFlowAccounts($fromDate, $toDate);
         $statement = $this->buildStatement($fromDate, $toDate, $accounts);
         $settings = ShopSetting::current();
+
+        $movementsQuery = CashMovement::with(['paymentAccount', 'recorder'])
+            ->whereBetween('business_date', [$fromDate, $toDate])
+            ->orderBy('business_date')
+            ->orderBy('id');
+
+        if ($accountId) {
+            $movementsQuery->where('payment_account_id', $accountId);
+        }
+
+        $movements = $movementsQuery->get();
 
         $html = view('exports.cash-flow-statement', [
             'shopName' => $settings->shop_name,
@@ -125,6 +146,7 @@ class CashFlowController extends Controller
             'currencyCode' => $settings->currency_code,
             'statement' => $statement,
             'accounts' => $accounts,
+            'movements' => $movements,
             'isPdf' => $format === 'pdf',
         ])->render();
 
@@ -158,7 +180,7 @@ class CashFlowController extends Controller
         }
 
         $validated = $request->validate([
-            'type' => ['required', 'in:owner_contribution,owner_withdrawal,transfer'],
+            'type' => ['required', 'in:owner_contribution,owner_withdrawal,equipment_purchase,asset_sale,transfer'],
             'business_date' => ['required', 'date'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'payment_account_id' => ['required', 'exists:payment_accounts,id'],
@@ -203,7 +225,7 @@ class CashFlowController extends Controller
                 ]);
             } else {
                 $acc = PaymentAccount::findOrFail($validated['payment_account_id']);
-                $isIn = $validated['type'] === 'owner_contribution';
+                $isIn = in_array($validated['type'], ['owner_contribution', 'asset_sale'], true);
 
                 CashMovement::create([
                     'business_date' => $validated['business_date'],

@@ -11,6 +11,8 @@ interface Props {
     paymentAccounts: Array<{
         id: number;
         name: string;
+        account_holder_name?: string | null;
+        account_number?: string | null;
         code: string;
         type: string;
         opening_balance: number;
@@ -29,6 +31,42 @@ export default function SettingsIndex({ settings, paymentAccounts, expenseCatego
         ui_theme: (settings.ui_theme ?? 'klein') as ThemeId,
     });
     const [newCategory, setNewCategory] = useState('');
+    const [editingAccountId, setEditingAccountId] = useState<number | null>(null);
+    const [accountForm, setAccountForm] = useState({
+        name: '',
+        account_holder_name: '',
+        account_number: '',
+        opening_balance: '0',
+        is_active: true,
+    });
+
+    const startEditAccount = (acc: Props['paymentAccounts'][number]) => {
+        setEditingAccountId(acc.id);
+        setAccountForm({
+            name: acc.name,
+            account_holder_name: acc.account_holder_name ?? '',
+            account_number: acc.account_number ?? '',
+            opening_balance: String(acc.opening_balance ?? 0),
+            is_active: acc.is_active,
+        });
+    };
+
+    const saveAccount = (id: number) => {
+        router.patch(
+            `/settings/accounts/${id}`,
+            {
+                name: accountForm.name.trim(),
+                account_holder_name: accountForm.account_holder_name.trim() || null,
+                account_number: accountForm.account_number.trim() || null,
+                opening_balance: Number(accountForm.opening_balance || 0),
+                is_active: accountForm.is_active,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => setEditingAccountId(null),
+            },
+        );
+    };
     const [switchingTheme, setSwitchingTheme] = useState<ThemeId | null>(null);
     const [themeMenuOpen, setThemeMenuOpen] = useState(false);
     const themeMenuRef = useRef<HTMLDivElement | null>(null);
@@ -352,25 +390,151 @@ export default function SettingsIndex({ settings, paymentAccounts, expenseCatego
                     <div className="space-y-5 lg:col-span-5">
                         <div className="coffee-card rounded-[10px] p-5">
                             <h3 className="dc-h text-xl text-foreground">Payment Accounts</h3>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                Customize E-Wallet / account name, recipient name, and account number to track where payments are sent.
+                            </p>
                             <div className="mt-3 space-y-2 text-xs">
-                                {paymentAccounts.map((acc) => (
-                                    <div
-                                        key={acc.id}
-                                        className="flex items-center justify-between rounded-[6px] border border-border bg-background/70 px-3.5 py-2.5"
-                                    >
-                                        <div>
-                                            <div className="font-semibold text-foreground">
-                                                {acc.name}
-                                            </div>
-                                            <div className="text-[11px] text-muted-foreground">
-                                                Type: {acc.type} · Opening: {acc.opening_balance}
-                                            </div>
+                                {paymentAccounts.map((acc) => {
+                                    const isEditing = editingAccountId === acc.id;
+                                    return (
+                                        <div
+                                            key={acc.id}
+                                            className="rounded-[6px] border border-border bg-background/70 px-3.5 py-2.5"
+                                        >
+                                            {isEditing ? (
+                                                <div className="space-y-2.5">
+                                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                                        <div>
+                                                            <label className="text-[11px] font-medium text-muted-foreground">
+                                                                Account / E-Wallet Name
+                                                            </label>
+                                                            <input
+                                                                type="text"
+                                                                value={accountForm.name}
+                                                                onChange={(e) =>
+                                                                    setAccountForm((f) => ({ ...f, name: e.target.value }))
+                                                                }
+                                                                placeholder="e.g. GCash, Maya, E-Wallet"
+                                                                className="coffee-input mt-1 w-full rounded-[6px] px-2.5 py-1.5 text-xs"
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <label className="text-[11px] font-medium text-muted-foreground">
+                                                                Opening Balance
+                                                            </label>
+                                                            <input
+                                                                type="number"
+                                                                step="0.01"
+                                                                value={accountForm.opening_balance}
+                                                                onChange={(e) =>
+                                                                    setAccountForm((f) => ({
+                                                                        ...f,
+                                                                        opening_balance: e.target.value,
+                                                                    }))
+                                                                }
+                                                                className="coffee-input mt-1 w-full rounded-[6px] px-2.5 py-1.5 text-xs"
+                                                            />
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                                        <div>
+                                                            <label className="text-[11px] font-medium text-muted-foreground">
+                                                                Account Holder / Sent To Name
+                                                            </label>
+                                                            <input
+                                                                type="text"
+                                                                value={accountForm.account_holder_name}
+                                                                onChange={(e) =>
+                                                                    setAccountForm((f) => ({
+                                                                        ...f,
+                                                                        account_holder_name: e.target.value,
+                                                                    }))
+                                                                }
+                                                                placeholder="e.g. Juan Dela Cruz"
+                                                                className="coffee-input mt-1 w-full rounded-[6px] px-2.5 py-1.5 text-xs"
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <label className="text-[11px] font-medium text-muted-foreground">
+                                                                E-Wallet / Account Number
+                                                            </label>
+                                                            <input
+                                                                type="text"
+                                                                value={accountForm.account_number}
+                                                                onChange={(e) =>
+                                                                    setAccountForm((f) => ({
+                                                                        ...f,
+                                                                        account_number: e.target.value,
+                                                                    }))
+                                                                }
+                                                                placeholder="e.g. 0917 123 4567"
+                                                                className="coffee-input mt-1 w-full rounded-[6px] px-2.5 py-1.5 text-xs"
+                                                            />
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="flex items-center justify-between pt-1">
+                                                        <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                                                            <Switch
+                                                                checked={accountForm.is_active}
+                                                                onCheckedChange={(checked) =>
+                                                                    setAccountForm((f) => ({ ...f, is_active: checked }))
+                                                                }
+                                                            />
+                                                            Active
+                                                        </label>
+                                                        <div className="flex items-center gap-2">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setEditingAccountId(null)}
+                                                                className="rounded-[6px] border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-muted"
+                                                            >
+                                                                Cancel
+                                                            </button>
+                                                            <Button
+                                                                variant="prominent"
+                                                                tint={activeTheme.primaryHex}
+                                                                size="small"
+                                                                onClick={() => saveAccount(acc.id)}
+                                                            >
+                                                                Save
+                                                            </Button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <div>
+                                                        <div className="font-semibold text-foreground">{acc.name}</div>
+                                                        {(acc.account_holder_name || acc.account_number) && (
+                                                            <div className="mt-0.5 text-[11px] font-medium text-primary">
+                                                                {[acc.account_holder_name, acc.account_number]
+                                                                    .filter(Boolean)
+                                                                    .join(' · ')}
+                                                            </div>
+                                                        )}
+                                                        <div className="text-[11px] text-muted-foreground">
+                                                            Type: {acc.type} · Opening: {acc.opening_balance}
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="dc-pill dc-pill-hl">
+                                                            {acc.is_active ? 'Active' : 'Inactive'}
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => startEditAccount(acc)}
+                                                            className="rounded-[6px] border border-border bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground hover:border-primary/40 hover:text-primary"
+                                                        >
+                                                            Edit
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            )}
                                         </div>
-                                        <span className="dc-pill dc-pill-hl">
-                                            {acc.is_active ? 'Active' : 'Inactive'}
-                                        </span>
-                                    </div>
-                                ))}
+                                    );
+                                })}
                             </div>
                         </div>
 

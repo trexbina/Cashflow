@@ -13,6 +13,7 @@ import {
     Search,
     Filter,
     Trash2,
+    Wallet,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/liquikit/button';
@@ -454,6 +455,21 @@ export default function HistoryIndex({
                                                     <span className="inline-flex items-center gap-1.5 text-xs">
                                                         <Eye className="size-3.5" />
                                                         View
+                                                    </span>
+                                                </Button>
+
+                                                <Button
+                                                    variant="glass"
+                                                    size="small"
+                                                    onClick={() =>
+                                                        router.visit(
+                                                            `/cash-flow?from_date=${file.date}&to_date=${file.date}`,
+                                                        )
+                                                    }
+                                                >
+                                                    <span className="inline-flex items-center gap-1.5 text-xs">
+                                                        <Wallet className="size-3.5 text-primary" />
+                                                        View Cash Flow
                                                     </span>
                                                 </Button>
 

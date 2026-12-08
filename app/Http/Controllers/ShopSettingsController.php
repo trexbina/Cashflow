@@ -105,6 +105,8 @@ class ShopSettingsController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:80'],
+            'account_holder_name' => ['nullable', 'string', 'max:120'],
+            'account_number' => ['nullable', 'string', 'max:60'],
             'opening_balance' => ['required', 'numeric'],
             'is_active' => ['required', 'boolean'],
         ]);
